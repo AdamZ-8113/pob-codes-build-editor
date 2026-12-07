@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { applyPoe2SourcePatch } from "./apply-source-patch.mjs";
 import { applyPoe2Performance } from "./performance.mjs";
 
 const pin = JSON.parse(await readFile(new URL("./source-pin.json", import.meta.url), "utf8"));
@@ -37,16 +38,23 @@ test("PoE2 performance overlay checks every pinned source and leaves the checkou
 
   if (process.env.POB2_PERFORMANCE_BUSTED === "1") {
     const specPath = fileURLToPath(new URL("./performance.spec.lua", import.meta.url));
-    const mounts = expectedPaths.flatMap(path => ["-v", join(stage, path) + ":/pob/" + path + ":ro"]);
+    const sharingPatch = new URL("./pobcodes-sharing.patch", import.meta.url);
+    const sharing = await applyPoe2SourcePatch(checkout, sharingPatch, pin.pendingSharingPullRequest.patchSha256);
+    for (const [path, bytes] of sharing) {
+      const target = join(stage, path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, bytes);
+    }
+    const mounts = [...expectedPaths, ...sharing.keys()].flatMap(path => ["-v", join(stage, path) + ":/pob/" + path + ":ro"]);
     const result = spawnSync("docker", [
       "run", "--rm", "--network", "none", "-v", checkout + ":/pob:ro", ...mounts,
       "-v", specPath + ":/evidence/performance_spec.lua:ro", "--workdir", "/pob",
       "ghcr.io/pathofbuildingcommunity/pathofbuilding-tests:latest",
       "busted", "--lua=luajit", "../spec/System/TestPowerReport_spec.lua",
-      "../spec/System/TestItemDBControl_spec.lua", "/evidence/performance_spec.lua",
+      "../spec/System/TestItemDBControl_spec.lua", "../spec/System/TestImportTab_spec.lua", "/evidence/performance_spec.lua",
     ], { encoding: "utf8" });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /9 successes \/ 0 failures \/ 0 errors/);
+    assert.match(result.stdout, /26 successes \/ 0 failures \/ 0 errors/);
   }
 });

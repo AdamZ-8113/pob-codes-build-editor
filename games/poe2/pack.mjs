@@ -78,6 +78,7 @@ export async function packPoe2() {
     "games/poe2/browser-compat.patch",
     "games/poe2/performance.mjs",
     "games/poe2/performance.patch",
+    "games/poe2/pobcodes-sharing.patch",
     "scripts/build/drift-patch.mjs",
     "scripts/build/pack-common.mjs",
     "upstream/packages/packer/src/pack.ts",
