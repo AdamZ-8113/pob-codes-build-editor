@@ -4,10 +4,12 @@ import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publicConfig, documentRedirects, legacyBasePath } from "../lib/public-config.mjs";
+import { poe2ReleaseIdentity } from "../../games/poe2/release.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const runtimeDir = join(appDir, ".runtime");
 const payloadDir = join(runtimeDir, "payload");
+const poe2PayloadDir = join(runtimeDir, "payload-poe2");
 const releaseDir = join(runtimeDir, "import2-release");
 const MAX_BYTES = 1_275 * 1024 * 1024;
 const MAX_FILES = 18_500;
@@ -52,12 +54,16 @@ export function generationIdentityHash(identity) {
 
 export const GENERATION_CONTRACT_INPUTS = Object.freeze([
   "source-pin.json",
+  "games/poe2/source-pin.json",
+  "games/poe2/LICENSE.md",
+  "games/poe2/release.mjs",
   "scripts/release/materialize-import2.mjs",
   "scripts/lib/public-config.mjs",
   "index.html",
   "upstream/deno.lock",
   "upstream/deno.json",
   "upstream/vite.import2.config.ts",
+  "upstream/image-asset.ts",
   "upstream/packages/driver/dist/release/driver.mjs",
   "upstream/packages/driver/dist/release/driver.wasm",
   "LICENSE",
@@ -80,9 +86,10 @@ export const GENERATION_SHELL_ROOTS = Object.freeze([
 export async function releaseFingerprint(runtimeConfig = publicConfig(), {
   root = appDir,
   payloadRoot = payloadDir,
+  poe2PayloadRoot = join(dirname(payloadRoot), "payload-poe2"),
 } = {}) {
   const shellRoots = GENERATION_SHELL_ROOTS.map((path) => join(root, path));
-  const payloadFiles = await walkFiles(payloadRoot);
+  const payloadFiles = [...await walkFiles(payloadRoot), ...await walkFiles(poe2PayloadRoot)];
   const identity = {
     buildRuntime: { node: process.version, platform: process.platform, arch: process.arch },
     publicConfig: runtimeConfig,
@@ -98,19 +105,20 @@ function run(command, args, cwd = appDir, env = process.env) {
   if (result.error || result.status !== 0) throw new Error(result.error?.message ?? `${command} exited ${result.status}`);
 }
 
-async function copyPayload(target, manifest) {
+async function copyPayload(sourceDir, target) {
+  const manifest = JSON.parse(await readFile(join(sourceDir, "manifest.json"), "utf8"));
   await mkdir(join(target, "packages"), { recursive: true });
-  await cp(join(payloadDir, "root"), join(target, "root"), { recursive: true, force: true });
+  await cp(join(sourceDir, "root"), join(target, "root"), { recursive: true, force: true });
   for (const entry of manifest.packages) {
     const name = `${entry.sha256}.zip`;
-    const source = join(payloadDir, "packages", name);
+    const source = join(sourceDir, "packages", name);
     if (await fileHash(source) !== entry.sha256) throw new Error(`Payload package hash mismatch: ${name}`);
     await cp(source, join(target, "packages", name));
   }
-  for (const name of ["manifest.json", "provenance.json"]) await cp(join(payloadDir, name), join(target, name));
+  for (const name of ["manifest.json", "provenance.json"]) await cp(join(sourceDir, name), join(target, name));
 }
 
-async function inventory(root) {
+async function inventory(root, maxBytes) {
   let files = 0;
   let bytes = 0;
   let largest = { path: "", bytes: 0 };
@@ -129,7 +137,7 @@ async function inventory(root) {
   };
   await visit(root);
   if (files >= MAX_FILES) throw new Error(`Import2 release has ${files} files; limit is below ${MAX_FILES}`);
-  if (bytes > MAX_BYTES) throw new Error(`Import2 release is ${(bytes / 1024 / 1024).toFixed(1)} MiB; limit is 1275 MiB`);
+  if (bytes > maxBytes) throw new Error(`Editor release exceeds its ${maxBytes / 1024 / 1024} MiB budget`);
   return { files, bytes, largest };
 }
 
@@ -137,6 +145,8 @@ export async function materializeImport2({ retainDirectory } = {}) {
   for (const required of [
     join(payloadDir, "manifest.json"),
     join(payloadDir, "provenance.json"),
+    join(poe2PayloadDir, "manifest.json"),
+    join(poe2PayloadDir, "provenance.json"),
     join(appDir, "upstream/packages/driver/dist/release/driver.wasm"),
   ]) {
     if (!(await exists(required))) throw new Error(`Missing Import2 build input: ${required}`);
@@ -156,9 +166,11 @@ export async function materializeImport2({ retainDirectory } = {}) {
   await rm(staging, { recursive: true, force: true });
   await mkdir(immutableRoot, { recursive: true });
   await cp(shellDir, join(immutableRoot, "shell"), { recursive: true });
-  const manifest = JSON.parse(await readFile(join(payloadDir, "manifest.json"), "utf8"));
-  await copyPayload(join(immutableRoot, "payload"), manifest);
+  await copyPayload(payloadDir, join(immutableRoot, "payload"));
+  await copyPayload(poe2PayloadDir, join(immutableRoot, "payload-poe2"));
   await mkdir(join(immutableRoot, "legal"), { recursive: true });
+  await cp(join(appDir, "games/poe2/LICENSE.md"), join(immutableRoot, "legal/POE2_LICENSE.md"));
+  await cp(join(appDir, "games/poe2/source-pin.json"), join(immutableRoot, "legal/POE2_SOURCE_PIN.json"));
   await cp(join(appDir, "LICENSE"), join(immutableRoot, "legal", "LICENSE"));
   await cp(join(appDir, "THIRD_PARTY_NOTICES.md"), join(immutableRoot, "legal", "THIRD_PARTY_NOTICES.md"));
   await cp(join(appDir, "upstream", "LICENSE"), join(immutableRoot, "legal", "POB_WEB_LICENSE"));
@@ -176,6 +188,7 @@ export async function materializeImport2({ retainDirectory } = {}) {
   await writeFile(join(staging, "import", "index.html"), landingHtml);
 
   const retained = [];
+  const retainedPoe2 = {};
   let retainedRedirect = "";
   if (retainDirectory) {
     const previousDirectory = await exists(join(retainDirectory, publicDirectory, "release.json")) ? publicDirectory : legacyBasePath.slice(1);
@@ -194,6 +207,7 @@ export async function materializeImport2({ retainDirectory } = {}) {
       throw new Error("Retained generation changed during prefix migration");
     }
     retained.push(previous.current);
+    if (previous.poe2) retainedPoe2[previous.current] = previous.poe2;
     if (previousDirectory !== publicDirectory) {
       retainedRedirect = `${legacyBasePath}/releases/${previous.current}/* ${publicRuntime.basePath}/releases/${previous.current}/:splat 308\n`;
     }
@@ -204,6 +218,7 @@ export async function materializeImport2({ retainDirectory } = {}) {
     contractVersion: 1,
     current: release,
     retained,
+    retainedPoe2,
     predecessor: retained[0] ?? null,
     publicCommit: process.env.GITHUB_SHA ?? (() => {
       try { return execFileSync("git", ["rev-parse", "HEAD"], { cwd: appDir, encoding: "utf8" }).trim(); }
@@ -216,6 +231,7 @@ export async function materializeImport2({ retainDirectory } = {}) {
       driverWasmSha256: await fileHash(join(appDir, "upstream/packages/driver/dist/release/driver.wasm")),
     },
     payloadManifestSha256: await fileHash(join(payloadDir, "manifest.json")),
+    poe2: await poe2ReleaseIdentity(immutableRoot),
     payloadProvenanceSha256: await fileHash(join(payloadDir, "provenance.json")),
     publicConfig: publicRuntime,
     deployment: { resource: "pob-codes-import2", routes: [`pob.codes${publicRuntime.basePath}*`, "pob.codes/import2*"], basePath: publicRuntime.basePath },
@@ -249,13 +265,14 @@ export async function materializeImport2({ retainDirectory } = {}) {
   const inventoryFile = join(import2Root, "asset-inventory.json");
   await writeFile(inventoryFile, "{}\n");
   let measured;
+  const maxBytes = retained.length ? 2020 * 1024 * 1024 : MAX_BYTES;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    measured = await inventory(staging);
+    measured = await inventory(staging, maxBytes);
     await writeFile(inventoryFile, `${JSON.stringify({ ...measured, limits: {
-      maxBytes: MAX_BYTES, maxFilesExclusive: MAX_FILES, maxFileBytes: MAX_FILE_BYTES,
+      maxBytes, maxFilesExclusive: MAX_FILES, maxFileBytes: MAX_FILE_BYTES,
     } }, null, 2)}\n`);
   }
-  measured = await inventory(staging);
+  measured = await inventory(staging, maxBytes);
   await rm(releaseDir, { recursive: true, force: true });
   try {
     await rename(staging, releaseDir);

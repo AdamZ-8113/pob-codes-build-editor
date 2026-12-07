@@ -73,8 +73,8 @@ test('pack generates, merges and verifies the supplement with the driver interpr
   assert.equal(runtime.includes(`const image = '${EMSDK_IMAGE}';`), true);
   assert.match(wrapper, /readFile\(join\(appDir, 'scripts\/patches\/mod-cache-supplement-patch\.mjs'\)\)/);
   assert.match(wrapper, /Buffer\.from\(\(await generatorInputs\(\)\)\.sha256\)/);
-  assert.match(wrapper, /packer\(join\(modCacheDir, 'stage'\), '--stage'\)/);
-  assert.match(wrapper, /packer\(payloadDir, `--mod-cache-supplement=\$\{supplementFile\}`\)/);
+  assert.match(wrapper, /packPayload\(sourceDir, join\(modCacheDir, 'stage'\), '--stage'\)/);
+  assert.match(wrapper, /packPayload\(sourceDir, payloadDir, `--mod-cache-supplement=\$\{supplementFile\}`\)/);
   assert.match(wrapper, /await verifyPackedSupplement\(/);
   assert.match(packer, /relPath === "Data\/ModCache\.lua" && modCacheSupplement\s*\? appendModCacheSupplement\(newContent, modCacheSupplement, pin\.generated\.masteryModCacheSupplement\)/);
   // PoB's own mastery-option path and serializer produce every entry.

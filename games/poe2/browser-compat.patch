@@ -1,0 +1,157 @@
+diff --git a/src/Classes/GemTooltip.lua b/src/Classes/GemTooltip.lua
+index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830beb04f1e 100644
+--- a/src/Classes/GemTooltip.lua
++++ b/src/Classes/GemTooltip.lua
+@@ -102,7 +102,7 @@ local function addGrantedEffectInfo(tooltip, build, gemInstance, grantedEffect,
+ 		end
+ 	end
+ 	-- gem quality by type
+-	local isSupport = displayInstance.gemData?.gemType == "Support"
++	local isSupport = displayInstance.gemData and displayInstance.gemData.gemType == "Support"
+ 	if not levelRange and addReq and displayInstance.quality > 0 and not isSupport then
+ 		local totalGlobalQuality = 0
+ 		if displayInstance.gemPropertyInfo then
+diff --git a/src/Classes/Item.lua b/src/Classes/Item.lua
+index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf927c02038 100644
+--- a/src/Classes/Item.lua
++++ b/src/Classes/Item.lua
+@@ -725,7 +725,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+ 				for modId, modData in pairs(self.affixes) do
+ 					-- these can produce false positives, and only ever exist on the monk glove base
+ 					if modId:match("^HandWraps") and not self.name:match("Fists of Stone") then
+-						continue
++						goto nextAffix
+ 					end
+ 					if modData.affix == modName then
+ 						if self:GetModSpawnWeight(modData) > 0 then
+@@ -743,6 +743,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+ 							end
+ 						end
+ 					end
++					::nextAffix::
+ 				end
+ 				if #self.pendingAffixList == 0 and #backupAffixList > 0 then
+ 					self.pendingAffixList = backupAffixList
+@@ -1419,7 +1420,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+ 					local strippedModLine = getRuneLineParts(modLine.line)
+ 					if (disabledRuneLines[strippedModLine] or 0) > 0 then
+ 						modLine.disabled = true
+-						disabledRuneLines[strippedModLine] -= 1
++						disabledRuneLines[strippedModLine] = disabledRuneLines[strippedModLine] - 1
+ 					end
+ 				end
+ 			end
+@@ -1651,7 +1652,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+ 		if #self.modMagnitudeMods > 0 then
+ 			for _, modMagnitudeMod in ipairs(self.modMagnitudeMods) do
+ 				if self:UsesVersionedOrGroupedVariants() and not self:CheckModLineVariant(modMagnitudeMod.sourceLine) then
+-					continue
++					goto nextMagnitudeMod
+ 				end
+ 				local modLists
+ 				if modMagnitudeMod.modType then
+@@ -1663,7 +1664,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+ 					for _, mod in ipairs(mods or {}) do
+ 						-- avoid scaling variant lines which are not active
+ 						if self:GetModLineVariantCount(mod) == 0 or mod.unscalable then
+-							continue
++							goto nextMod
+ 						end
+ 						-- Modifiers that grant skills are not affected by modifier magnitude.
+ 						local grantsSkill = false
+@@ -1713,8 +1714,10 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+ 								mod.extra = extra
+ 							end
+ 						end
++						::nextMod::
+ 					end
+ 				end
++				::nextMagnitudeMod::
+ 			end
+ 		end
+ 	end
+diff --git a/src/Classes/Tooltip.lua b/src/Classes/Tooltip.lua
+index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689d5bdcfbe 100644
+--- a/src/Classes/Tooltip.lua
++++ b/src/Classes/Tooltip.lua
+@@ -234,7 +234,7 @@ function TooltipClass:AddBuildPlannerNote(size, text, prefix)
+ 				depth, closeBrace = 1, openBrace + 1
+ 				while closeBrace <= finish and depth > 0 do
+ 					local char = text:sub(closeBrace, closeBrace)
+-					if char == "{" then depth += 1 elseif char == "}" then depth -= 1 end
++					if char == "{" then depth += 1 elseif char == "}" then depth = depth - 1 end
+ 					closeBrace += 1
+ 				end
+ 			end
+diff --git a/src/Modules/BuildExportPoE2.lua b/src/Modules/BuildExportPoE2.lua
+index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee399d36ae 100644
+--- a/src/Modules/BuildExportPoE2.lua
++++ b/src/Modules/BuildExportPoE2.lua
+@@ -144,16 +144,16 @@ local function buildSkills(skillSet)
+ 				-- inactive skill sets don't have a display skill list so we need to make one
+ 				activeGem = activeSkillGems(group)[activeIdx]
+ 			end
+-			if not activeGem then continue end
+-			local activeId = activeGem.gemData?.gameId
++			if not activeGem then goto nextGroup end
++			local activeId = activeGem.gemData and activeGem.gemData.gameId
+ 			if activeId then
+ 				local entry = { id = activeId }
+ 				local activeText = gemAdditionalText(activeGem, false)
+ 				if activeText then entry.additional_text = activeText end
+ 				local supports = {}
+ 				for _, gem in ipairs(group.gemList) do
+-					if gem ~= activeGem and gem.enabled ~= false and gem.gemData?.grantedEffect.support then
+-						local supId = gem.gemData?.gameId
++					if gem ~= activeGem and gem.enabled ~= false and gem.gemData and gem.gemData.grantedEffect.support then
++						local supId = gem.gemData.gameId
+ 						if supId then
+ 							local supText = gemAdditionalText(gem, true)
+ 							if supText then
+@@ -173,6 +173,7 @@ local function buildSkills(skillSet)
+ 				ConPrintf("[PoE2Export] skipping active gem with no id in group '%s'", tostring(group.label or "?"))
+ 			end
+ 		end
++		::nextGroup::
+ 	end
+ 	return out
+ end
+@@ -272,9 +273,9 @@ function M.GetLoadouts(build)
+ 			t_insert(out, {
+ 				name = plainName,
+ 				fileName = displayName,
+-				specIndex = loadout?.specId,
+-				skillSetId = loadout?.skillSetId,
+-				itemSetId = loadout?.itemSetId,
++				specIndex = loadout and loadout.specId,
++				skillSetId = loadout and loadout.skillSetId,
++				itemSetId = loadout and loadout.itemSetId,
+ 			})
+ 		end
+ 	end
+diff --git a/src/Modules/CalcOffence.lua b/src/Modules/CalcOffence.lua
+index 960a5e16d476894222bc0b6eab8a001ecd2c0fcd..e0296fdac0991657e24ec28c4714625e5214c47e 100644
+--- a/src/Modules/CalcOffence.lua
++++ b/src/Modules/CalcOffence.lua
+@@ -5188,7 +5188,7 @@ function calcs.offence(env, actor, activeSkill)
+ 			return baseVal
+ 		end
+ 
+-		local critMetatable = { __index = |_, key| -> skillCfg.skillCond[key] or cfg.skillCond[key] }
++		local critMetatable = { __index = function(_, key) return skillCfg.skillCond[key] or cfg.skillCond[key] end }
+ 		---Calculate global / breakdown values for a damaging ailment
+ 		---@param ailment string
+ 		---@param ailmentDamageType table
+diff --git a/src/Modules/ModParser.lua b/src/Modules/ModParser.lua
+index 814ba44e41044f3d1e3951ef92ad0e31c92fde4c..4d897accef73689f9d122f91c38ea384cd1d1348 100644
+--- a/src/Modules/ModParser.lua
++++ b/src/Modules/ModParser.lua
+@@ -6163,7 +6163,7 @@ local specialModList = {
+ 			fissure = "CreatesFissure",
+ 			orb = "Orb",
+ 		}
+-		local skillType = SkillType?.[skillTypeMap[skillTypeMaybe]]
++		local skillType = SkillType and SkillType[skillTypeMap[skillTypeMaybe]]
+ 		if skillType then
+ 			return { mod("AdditionalCooldownUses", "BASE", num, { type = "SkillType", skillType = skillType }) }
+ 		else return nil end

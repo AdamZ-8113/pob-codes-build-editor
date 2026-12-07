@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { deflateSync, inflateSync } from "node:zlib";
 import { createReleaseDiagnostics } from "./release-diagnostics.mjs";
 import { watchWorkerStacks } from "./worker-stacks.mjs";
+import { checkPoe2Export, poe2SmokeCode } from "../../games/poe2/smoke-fixture.mjs";
 
 const origin = "http://127.0.0.1:3011";
 const fixture = (await readFile(new URL("../../fixtures/guided import parity desktop 329.txt", import.meta.url), "utf8")).trim();
@@ -435,6 +436,135 @@ test("canonical document redirects and static prefix boundaries", async ({ reque
   }
   for (const path of [`${basePath}0`, "/import20", `${basePath}/missing.js`, `${basePath}/releases/missing/app.js.map`]) {
     expect((await request.get(`${origin}${path}`)).status()).toBe(404);
+  }
+});
+
+test("both games share the viewport and open the correct build across switches and fresh visits", async ({ page, context }) => {
+  const paths = [];
+  const uploads = [];
+  await context.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) {
+      paths.push(url.pathname);
+      return route.continue();
+    }
+    if (url.href === "https://api.pob.codes/poe2-fixture/raw") {
+      return route.fulfill({ status: 200, headers: { "access-control-allow-origin": origin }, contentType: "text/plain", body: poe2SmokeCode });
+    }
+    if (url.href === "https://api.pob.codes/pob/plain") {
+      const headers = { "access-control-allow-origin": origin, "access-control-allow-methods": "POST, OPTIONS",
+        "access-control-allow-headers": "content-type, x-pobcodes-client", "cache-control": "no-store" };
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      uploads.push(route.request().postData());
+      return route.fulfill({ status: 200, headers, contentType: "text/plain", body: "poe2-shared" });
+    }
+    if (url.href === "https://pob.codes/b/poe2-shared") return route.fulfill({ status: 200, contentType: "text/html", body: "<title>Shared build</title>" });
+    return route.abort("blockedbyclient");
+  });
+  await page.goto(basePath + "/");
+  await ready(page);
+  const gameSwitch = page.getByRole("group", { name: "Game mode" });
+  const poe1 = gameSwitch.getByRole("button", { name: "PoE 1" });
+  const poe2 = gameSwitch.getByRole("button", { name: "PoE 2" });
+  await expect(poe1).toHaveAttribute("aria-pressed", "true");
+  await expect(poe2).toHaveAttribute("aria-pressed", "false");
+  expect(paths.some(path => path.includes("/payload-poe2/"))).toBe(false);
+  const frame = () => page.evaluate(() => ["header", "#window", "#fullscreen", "#about-legal"].map(selector => {
+    const el = document.querySelector(selector);
+    const style = getComputedStyle(el);
+    return [el.getBoundingClientRect().toJSON(), style.color, style.backgroundColor, style.font];
+  }));
+  const poe1Frame = await frame();
+  paths.length = 0;
+  await poe1.focus();
+  await page.keyboard.press("Tab");
+  await expect(poe2).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.__DESKTOP_POB__?.game === "poe2" && window.__DESKTOP_POB__?.ready);
+  await expect(poe1).toHaveAttribute("aria-pressed", "false");
+  await expect(poe2).toHaveAttribute("aria-pressed", "true");
+  expect(await frame()).toEqual(poe1Frame);
+  expect(paths.some(path => path.endsWith("/payload-poe2/manifest.json"))).toBe(true);
+  expect(paths.some(path => path.includes("/payload/"))).toBe(false);
+  await page.getByRole("button", { name: "Enter Fullscreen" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  await page.getByRole("button", { name: "Exit Fullscreen" }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await page.locator("#about-legal").click();
+  await expect(page.getByRole("dialog", { name: "About PoB Codes Build Editor" })).toContainText("Path of Building Community for Path of Exile 2");
+  await page.locator("#about-dialog-close").click();
+
+  const returning = await context.newPage();
+  await returning.goto(basePath + "/");
+  await ready(returning);
+  expect(await returning.evaluate(() => window.__DESKTOP_POB__.game)).toBe("poe2");
+  await returning.close();
+
+  // Prefer PoE1 to prove that an unhinted PoE2 build link selects its engine.
+  await poe1.click();
+  await page.waitForFunction(() => window.__DESKTOP_POB__?.game === "poe1" && window.__DESKTOP_POB__?.ready);
+  await page.goto(basePath + "/?from=build#build=" + encodeURIComponent("https://pob.codes/b/poe2-fixture"));
+  await ready(page);
+  await expect(poe2).toHaveAttribute("aria-pressed", "true");
+  expect(new URL(page.url()).hash).toBe("");
+  const exported = await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode());
+  const life = checkPoe2Export(exported);
+  const confirmSwitch = page.waitForEvent("dialog").then(async dialog => {
+    const prompt = dialog.message();
+    await dialog.dismiss();
+    return prompt;
+  });
+  await poe1.click();
+  await expect(confirmSwitch).resolves.toMatch(/Close this build and switch games/);
+  await expect(poe2).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode())).toBe(exported);
+  await page.evaluate(code => window.__DESKTOP_POB__.loadBuildFromCode(code), exported);
+  expect(checkPoe2Export(await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode()))).toBe(life);
+  const downloading = page.waitForEvent("download");
+  await page.locator("#desktop-pob").click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/\.xml$/);
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  expect(checkPoe2Export(deflateSync(Buffer.concat(chunks)).toString("base64url"))).toBe(life);
+  const opening = page.waitForEvent("popup");
+  await page.locator("#launch-build").click();
+  const shared = await opening;
+  await shared.waitForURL("https://pob.codes/b/poe2-shared");
+  expect(uploads).toHaveLength(1);
+  expect(checkPoe2Export(uploads[0])).toBe(life);
+  await shared.close();
+  const fresh = await context.newPage();
+  await fresh.goto(basePath + "/");
+  await ready(fresh);
+  expect(await fresh.evaluate(() => window.__DESKTOP_POB__.game)).toBe("poe1");
+  await fresh.close();
+});
+
+test("PoE1 and PoE2 render the same loading bar on desktop and phone", async ({ page }) => {
+  let pending;
+  await page.route("**/manifest.json", route => { pending = route; });
+  for (const width of [1600, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    let reference;
+    for (const game of ["poe1", "poe2"]) {
+      pending = undefined;
+      await page.goto(`${basePath}/?viewport=${width}-${game}#game=${game}`);
+      await expect.poll(() => Boolean(pending)).toBe(true);
+      const bar = page.locator("#startup-detail");
+      await expect(bar).toBeVisible();
+      await expect(bar.locator(".payload-progress-square")).toHaveCount(15);
+      const appearance = await page.evaluate(() =>
+        ["#startup-surface", "#startup-title", "#startup-detail", "#startup-detail > span"].map(selector => {
+          const el = document.querySelector(selector);
+          const css = getComputedStyle(el);
+          return { bounds: el.getBoundingClientRect().toJSON(), color: css.color,
+            bg: css.backgroundColor, font: css.font, gap: css.gap, border: css.border };
+        }));
+      if (reference) expect(appearance).toEqual(reference);
+      else reference = appearance;
+      await pending.abort();
+    }
   }
 });
 

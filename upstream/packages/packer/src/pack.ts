@@ -25,53 +25,90 @@ import { applyPowerNodeDepthPatch } from "../../../../scripts/patches/power-node
 import { applyTreeConnectorCullingPatch } from "../../../../scripts/patches/tree-connector-culling-patch.mjs";
 import { appendModCacheSupplement } from "../../../../scripts/patches/mod-cache-supplement-patch.mjs";
 import { sha256, stalePackageHashes, validatePayloadManifest } from "../../../payload-manifest.ts";
+import { STATIC_ASSET_LIMIT, TEXTURE_PART_BYTES, texturePartHeader } from "../../../image-asset.ts";
 
 const [source, destination, option] = Deno.args;
+const poe2 = option === "--poe2";
 // --stage writes the adapted sources to <destination>/root for the ModCache
 // supplement generator (scripts/build/mod-cache); a payload requires its output.
 const stage = option === "--stage";
 const supplementPath = option?.startsWith("--mod-cache-supplement=")
   ? option.slice("--mod-cache-supplement=".length)
   : undefined;
-if (!source || !destination || Deno.args.length !== 3 || !(stage || supplementPath)) {
+if (!source || !destination || Deno.args.length !== 3 || !(stage || supplementPath || poe2)) {
   throw new Error(
     "Usage: pack.ts <pinned-source-directory> <payload-directory> --mod-cache-supplement=<file>\n" +
-      "       pack.ts <pinned-source-directory> <stage-directory> --stage",
+      "       pack.ts <pinned-source-directory> <stage-directory> --stage\n" +
+      "       pack.ts <pinned-poe2-source-directory> <payload-directory> --poe2",
   );
 }
 const repoDir = resolve(source);
 const payloadDir = resolve(destination);
-const pin = JSON.parse(await Deno.readTextFile(new URL("../../../../source-pin.json", import.meta.url)));
+const pin = JSON.parse(await Deno.readTextFile(new URL(
+  `../../../../${poe2 ? "games/poe2/" : ""}source-pin.json`, import.meta.url,
+)));
+const poe2Overrides = new Map<string, Uint8Array>();
+if (poe2) {
+  const { applyPoe2Performance } = await import("../../../../games/poe2/performance.mjs");
+  const { applyPoe2SourcePatch } = await import("../../../../games/poe2/apply-source-patch.mjs");
+  const patch = new URL("../../../../games/poe2/browser-compat.patch", import.meta.url);
+  for (const overlays of [
+    await applyPoe2Performance(repoDir),
+    await applyPoe2SourcePatch(repoDir, patch, pin.compatibilityPatchSha256),
+  ]) {
+    for (const [path, content] of overlays) {
+      if (poe2Overrides.has(path)) throw new Error(`PoB2 overlays overlap: ${path}`);
+      poe2Overrides.set(path, content);
+    }
+  }
+}
 const modCacheSupplement = supplementPath ? await Deno.readFile(supplementPath) : undefined;
-const gemHoverPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.gemDropdownHover.patchFile}`, import.meta.url));
-const itemComparisonPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.limitedUniqueItemComparisons.patchFile}`, import.meta.url));
-const jewelSpecPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.calculationOnlyJewelSpecs.patchFile}`, import.meta.url));
-const nodePowerPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.nodePowerDelegation.patchFile}`, import.meta.url));
-const statusTextPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.compactStatusText.patchFile}`, import.meta.url));
-const uniqueSortPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.uniqueSortDelegation.patchFile}`, import.meta.url));
-const importTabHostPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.importTabHostCapabilities.patchFile}`, import.meta.url));
-const preferredExportSitePatch = await Deno.readFile(new URL(`../../../../${pin.adapters.preferredExportSite.patchFile}`, import.meta.url));
-const buildListPendingPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.buildListPendingFolders.patchFile}`, import.meta.url));
-const powerNodeDepthPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.powerNodeDepthDefault.patchFile}`, import.meta.url));
-const treeConnectorCullingPatch = await Deno.readFile(new URL(`../../../../${pin.adapters.treeConnectorCulling.patchFile}`, import.meta.url));
+const readPoe1Patch = (id: string) => poe2
+  ? Promise.resolve(new Uint8Array())
+  : Deno.readFile(new URL(`../../../../${pin.adapters[id].patchFile}`, import.meta.url));
+const gemHoverPatch = await readPoe1Patch("gemDropdownHover");
+const itemComparisonPatch = await readPoe1Patch("limitedUniqueItemComparisons");
+const jewelSpecPatch = await readPoe1Patch("calculationOnlyJewelSpecs");
+const nodePowerPatch = await readPoe1Patch("nodePowerDelegation");
+const statusTextPatch = await readPoe1Patch("compactStatusText");
+const uniqueSortPatch = await readPoe1Patch("uniqueSortDelegation");
+const importTabHostPatch = await readPoe1Patch("importTabHostCapabilities");
+const preferredExportSitePatch = await readPoe1Patch("preferredExportSite");
+const buildListPendingPatch = await readPoe1Patch("buildListPendingFolders");
+const powerNodeDepthPatch = await readPoe1Patch("powerNodeDepthDefault");
+const treeConnectorCullingPatch = await readPoe1Patch("treeConnectorCulling");
 await ensureDir(payloadDir);
 await zstd.init();
 
 const zip = new AdmZip();
 const imageIndex: string[] = [];
+const imageAssets: { path: string; bytes: number; sha256: string }[] = [];
 const basePath = `${repoDir}/src`;
-const timelessSeedHelper = await Deno.readTextFile(new URL("./timeless-seeds.lua", import.meta.url));
-const timelessInflateHelper = await Deno.readTextFile(new URL("./timeless-inflate.lua", import.meta.url));
+const imageRoot = `${payloadDir}/${poe2 ? "root.next" : "root"}`;
+const timelessSeedHelper = poe2 ? "" : await Deno.readTextFile(new URL("./timeless-seeds.lua", import.meta.url));
+const timelessInflateHelper = poe2 ? "" : await Deno.readTextFile(new URL("./timeless-inflate.lua", import.meta.url));
 
-async function addImage(relPath: string, content: Uint8Array) {
+async function writeImageAsset(path: string, content: Uint8Array<ArrayBuffer>) {
+  await Deno.writeFile(`${imageRoot}/${path}`, content);
+  if (poe2) imageAssets.push({ path, bytes: content.byteLength, sha256: await sha256(content) });
+}
+
+async function addImage(relPath: string, content: Uint8Array<ArrayBuffer>) {
   const dimensions = relPath.endsWith(".dds.zst") ? ddsSize(content) : imageDimensionsFromData(content);
   if (!dimensions) throw new Error(`Unsupported or invalid image: ${relPath}`);
   imageIndex.push(`${relPath}\t${dimensions.width}\t${dimensions.height}`);
   zip.addFile(relPath, Buffer.alloc(0));
   if (!stage) {
-    const assetPath = `${payloadDir}/root/${relPath}`;
-    await ensureDir(dirname(assetPath));
-    await Deno.writeFile(assetPath, content);
+    await ensureDir(dirname(`${imageRoot}/${relPath}`));
+    if (poe2 && content.byteLength > STATIC_ASSET_LIMIT) {
+      if (!relPath.endsWith(".dds.zst")) throw new Error(`Oversized non-texture asset: ${relPath}`);
+      for (let start = 0, part = 0; start < content.byteLength; start += TEXTURE_PART_BYTES, part++) {
+        await writeImageAsset(`${relPath}.part${part}`, content.subarray(start, start + TEXTURE_PART_BYTES));
+      }
+      await writeImageAsset(relPath, texturePartHeader(content.byteLength));
+    } else {
+      await writeImageAsset(relPath, content);
+    }
   }
 }
 
@@ -91,7 +128,8 @@ for (const entry of entries) {
     await addImage(relPath, await Deno.readFile(entry.path));
   }
   if (kind === "data") {
-    const content = await Deno.readFile(entry.path);
+    const content = poe2Overrides.get(`src/${relPath}`) ?? await Deno.readFile(entry.path);
+    poe2Overrides.delete(`src/${relPath}`);
     const newRelPath = relPath.replaceAll("Specific_Skill_Stat_Descriptions", "specific_skill_stat_descriptions");
     const newContent = relPath.endsWith("StatDescriber.lua")
       ? new TextEncoder().encode(
@@ -101,6 +139,10 @@ for (const entry of entries) {
         ),
       )
       : content;
+    if (poe2) {
+      zip.addFile(newRelPath, Buffer.from(newContent));
+      continue;
+    }
     const comparisonInput = relPath === "Classes/ItemsTab.lua"
       ? new TextEncoder().encode(applyItemComparisonPatch(new TextDecoder().decode(newContent), Buffer.from(itemComparisonPatch), pin.adapters.limitedUniqueItemComparisons))
       : newContent;
@@ -161,9 +203,10 @@ for (const entry of entries) {
     zip.addFile(newRelPath, Buffer.from(adapted));
   }
 }
+if (poe2Overrides.size) throw new Error("PoB2 overlay files were not included in the payload");
 // PoB 2.69.0's 3.30 trees declare these same CDN atlases as 3.29 but
 // omit the PNGs. Use the exact matching upstream bytes from the same checkout.
-for (const [file, version, hash] of [
+for (const [file, version, hash] of poe2 ? [] : [
   ["jewel-3.png", "b4c992ca", "c2a3134f8e0ece177c46cfc531937038e4448cd4185a80243acb04d72bac7525"],
   ["jewel-radius.png", "1011b076", "84dfda13fd672dd02a56bb6d6a031ddcc079691c8a2c1a4002a3bb6c124d1b87"],
 ]) {
@@ -192,14 +235,17 @@ for await (const entry of walk(luaPath, { includeDirs: false, exts: [".lua"] }))
   );
 }
 zip.addFile(".image.tsv", Buffer.from(imageIndex.join("\n")));
+if (poe2) zip.addFile("lua/browser-poe2.lua", Buffer.from("return true\n"));
 let versionElements = 0;
 const manifest = (await Deno.readTextFile(`${repoDir}/manifest.xml`)).replace(
   /<Version\b([^>]*?)\s*\/>/g,
   (_tag, attributes: string) => {
     versionElements++;
-    if (!/\bnumber\s*=\s*(?:"[^"]+"|'[^']+')/.test(attributes)) {
+    const number = /\bnumber\s*=\s*(?:"([^"]+)"|'([^']+)')/.exec(attributes);
+    if (!number) {
       throw new Error("PoB manifest Version is missing its version number");
     }
+    if (poe2 && (number[1] ?? number[2]) !== pin.version) throw new Error("Unexpected PoB2 manifest version");
     // Beta numbers include a commit suffix. Preserve that exact number while
     // marking this as an installed beta, so saves use /app/user rather than
     // the source ZIP filesystem selected by PoB's developer mode.
@@ -268,6 +314,10 @@ for (const hash of stalePackageHashes(payloadManifest, previous, predecessor)) {
   await Deno.remove(`${payloadDir}/packages/${hash}.zip`).catch((error) => {
     if (!(error instanceof Deno.errors.NotFound)) throw error;
   });
+}
+if (poe2) {
+  imageAssets.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  await Deno.writeTextFile(`${payloadDir}/image-assets.next.json`, JSON.stringify(imageAssets));
 }
 console.log(`Packed ${zip.getEntries().length} entries and ${imageIndex.length} local images into ${payloadDir}`);
 

@@ -29,8 +29,8 @@ test("redirects cannot escape allowlist and credentials do not cross origins", a
   assert.equal(seen[1].body, undefined);
 });
 
-async function harness(t) {
-  const services = createLocalServices({ callbackPorts: [0], remoteRequest: async () => ({ status: 200, headers: {}, body: "ok" }) });
+async function harness(t, options = {}) {
+  const services = createLocalServices({ callbackPorts: [0], remoteRequest: async () => ({ status: 200, headers: {}, body: "ok" }), ...options });
   const server = http.createServer((request, response) => services.middleware(request, response, () => { response.writeHead(404); response.end(); }));
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -40,6 +40,26 @@ async function harness(t) {
 }
 
 const authUrl = "https://www.pathofexile.com/oauth/authorize?client_id=pob&response_type=code&state=verified-state&code_challenge=challenge&code_challenge_method=S256";
+
+test("managed build links read the local Worker and try the hosted ID only after a 404", async t => {
+  const calls = [];
+  let status = 200;
+  const { call } = await harness(t, { rawFetch: async url => {
+    calls.push(url);
+    return new Response("build-code", { status: url.startsWith("https:") ? 200 : status });
+  } });
+  const payload = { id: "sample123" };
+  assert.equal(await (await call("/build", payload)).text(), "build-code");
+  assert.deepEqual(calls, ["http://127.0.0.1:8787/sample123/raw"]);
+  status = 404;
+  assert.equal(await (await call("/build", payload)).text(), "build-code");
+  assert.deepEqual(calls.slice(1), ["http://127.0.0.1:8787/sample123/raw", "https://api.pob.codes/sample123/raw"]);
+  status = 500;
+  assert.equal((await call("/build", payload)).status, 502);
+  assert.equal((await call("/build", { id: "wrong/path" })).status, 400);
+  assert.equal((await call("/build", payload, { Origin: "https://example.org" })).status, 403);
+  assert.equal(calls.length, 4);
+});
 
 test("service rejects cross-origin requests and missing intent header", async t => {
   const { call } = await harness(t);

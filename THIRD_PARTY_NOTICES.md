@@ -12,6 +12,12 @@ implementation.
   blob from that revision; `PATH_OF_BUILDING_LICENSE.provenance.json` pins its
   source path and SHA-256. Both files are included and verified in every new
   immutable release generation.
+- Path of Building Community for Path of Exile 2 comes from
+  [PathOfBuildingCommunity/PathOfBuilding-PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2).
+  The [beta source pin](games/poe2/source-pin.json) identifies the exact revision
+  and [license](games/poe2/LICENSE.md) shipped with each generation. The bundled
+  Lua libraries include sha2.lua, copyright 2018-2022 Egor Skriptunoff, and
+  LuaSocket, copyright 2004-2022 Diego Nehab, both under the MIT license.
 - Vendored Lua and luautf8 source retain their embedded licenses under
   `upstream/vendor/`.
 - The Liberation Sans and Bitstream Vera Sans Mono font licenses and copyright

@@ -3,6 +3,9 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publicConfig, documentRedirects } from "../lib/public-config.mjs";
+import { isDeepStrictEqual } from "node:util";
+import { poe2ReleaseIdentity } from "../../games/poe2/release.mjs";
+import { imageAssetsMatch } from "../../games/poe2/pack.mjs";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -41,6 +44,8 @@ export async function verifyImport2Release(root = join(appDir, ".runtime/import2
   const release = JSON.parse(await readFile(join(root, publicDirectory, "release.json"), "utf8"));
   const mode = release.mode ?? "full";
   if (!Array.isArray(release.retained) || release.retained.length > 1) throw new Error("Invalid Import2 release retention metadata");
+  const retainedPoe2 = release.retainedPoe2 ?? {};
+  if (Object.keys(retainedPoe2).some(key => !release.retained.includes(key))) throw new Error("Unknown retained PoE2 generation");
   if (mode === "full" && !/^[a-f0-9]{24}$/.test(release.current)) throw new Error("Invalid current Import2 release identity");
   if (mode === "full" && release.contractVersion !== 1) throw new Error("Unsupported Build Editor release contract");
   if (mode === "full" && release.predecessor !== (release.retained[0] ?? null)) throw new Error("Predecessor metadata does not match retained generation");
@@ -73,6 +78,18 @@ export async function verifyImport2Release(root = join(appDir, ".runtime/import2
     }
     for (const generation of generations) {
       const generationRoot = join(root, publicDirectory, "releases", generation);
+      if (generation === release.current || retainedPoe2[generation] || relativeFiles.has(`${publicDirectory}/releases/${generation}/payload-poe2/manifest.json`)) {
+        const identity = await poe2ReleaseIdentity(generationRoot, { verifyPackages: true });
+        const payloadRoot = join(generationRoot, "payload-poe2");
+        const provenance = JSON.parse(await readFile(join(payloadRoot, "provenance.json"), "utf8"));
+        if (!await imageAssetsMatch(join(payloadRoot, "root"), provenance.imageAssets)) {
+          throw new Error("PoE2 release artwork differs from its packed inventory");
+        }
+        if (!isDeepStrictEqual(identity, generation === release.current ? release.poe2 : retainedPoe2[generation]) ||
+            (generation === release.current && identity.ledgerSha256 !== sha256(await readFile(join(appDir, "games/poe2/source-pin.json"))))) {
+          throw new Error("PoE2 release identity differs from the current pin or release pointer");
+        }
+      }
       const manifestBytes = await readFile(join(generationRoot, "payload/manifest.json"));
       if (generation === release.current && sha256(manifestBytes) !== release.payloadManifestSha256) {
         throw new Error("Import2 payload manifest identity mismatch");

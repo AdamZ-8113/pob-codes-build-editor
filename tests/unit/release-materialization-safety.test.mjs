@@ -33,12 +33,18 @@ test("generation identity covers public config, materializer, shell, payload, an
     await writeFile(join(root, path, "input.txt"), `shell:${path}\n`);
   }
   const payloadRoot = join(root, ".runtime/payload");
+  const poe2PayloadRoot = join(root, ".runtime/payload-poe2");
+  await mkdir(poe2PayloadRoot, { recursive: true });
+  await writeFile(join(poe2PayloadRoot, "manifest.json"), "{}\n");
   await mkdir(join(payloadRoot, "root"), { recursive: true });
   await writeFile(join(payloadRoot, "manifest.json"), "{}\n");
   await writeFile(join(payloadRoot, "root/input.lua"), "return true\n");
 
   const fingerprint = () => releaseFingerprint(config, { root, payloadRoot });
   const baseline = await fingerprint();
+  await writeFile(join(poe2PayloadRoot, "manifest.json"), "changed\n");
+  assert.notEqual(await fingerprint(), baseline);
+  await writeFile(join(poe2PayloadRoot, "manifest.json"), "{}\n");
   assert.notEqual(await releaseFingerprint({ ...config, telemetryEndpoint: "https://api.pob.codes/events" }, { root, payloadRoot }), baseline);
 
   await writeFile(join(root, "scripts/release/materialize-import2.mjs"), "changed materializer\n");

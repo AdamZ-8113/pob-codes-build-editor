@@ -11,6 +11,7 @@
     <!-- Build Editor owns this locally maintained PoB Codes navigation and theme shell. -->
     <header class="site-header">
       <div class="site-header-inner">
+        <div class="editor-navigation">
         <nav class="site-header-links" aria-label="Primary">
           <a class="site-brand" href="https://pob.codes/" target="_blank" rel="noopener noreferrer">PoB Codes</a>
           <span class="site-header-link-separator" aria-hidden="true">&bull;</span>
@@ -23,6 +24,11 @@
 </svg>
 </a>
         </nav>
+        <div id="editor-game" class="game-mode-switch" role="group" aria-label="Game mode">
+          <button type="button" value="poe1" aria-pressed="true">PoE 1</button>
+          <button type="button" value="poe2" aria-pressed="false">PoE 2</button>
+        </div>
+        </div>
         <div class="header-status">
           <output id="calculation-status" role="status" hidden>Updating calculations...</output>
           <output id="status" role="status">Starting Path of Building...</output>
@@ -83,6 +89,7 @@
             <p>This editor runs Path of Building in your browser and ships the open-source components below. Each license name links to its full text. See also the <a href="https://github.com/AdamZ-8113/pob-codes-build-editor" target="_blank" rel="noopener noreferrer">source code</a> and <a href="https://github.com/AdamZ-8113/pob-codes-build-editor/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">third-party notices</a>.</p>
             <h3>Editor and Path of Building</h3>
             <ul class="about-notices">
+              <li><strong>Path of Building Community for Path of Exile 2</strong> &copy; 2016 David Gowor. Includes sha2.lua by Egor Skriptunoff and LuaSocket by Diego Nehab. <a href="https://github.com/AdamZ-8113/pob-codes-build-editor/blob/main/games/poe2/LICENSE.md" target="_blank" rel="noopener noreferrer">MIT and bundled license texts</a></li>
               <li><strong>PoB Codes Build Editor</strong> &copy; 2026 PoB Codes contributors &middot; <a href="https://github.com/AdamZ-8113/pob-codes-build-editor/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a></li>
               <li><strong>pob-web</strong> &copy; 2024 Koji AGAWA &middot; <a href="https://github.com/AdamZ-8113/pob-codes-build-editor/blob/main/upstream/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a></li>
               <li><strong>Path of Building Community</strong> &copy; 2016 David Gowor &middot; <a href="https://github.com/AdamZ-8113/pob-codes-build-editor/blob/main/PATH_OF_BUILDING_LICENSE.md" target="_blank" rel="noopener noreferrer">MIT</a></li>

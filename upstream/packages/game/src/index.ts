@@ -1,7 +1,7 @@
 export const games = ["poe1", "poe2", "le"] as const;
 
 export type Game = (typeof games)[number];
-export type SettingsRootElement = "PathOfBuilding" | "LastEpochPlanner";
+export type SettingsRootElement = "PathOfBuilding" | "PathOfBuilding2" | "LastEpochPlanner";
 type GameData = {
   name: string;
   repository: { owner: string; name: string };
@@ -22,7 +22,7 @@ export const gameData: Record<Game, GameData> = {
     name: "Path of Exile 2",
     repository: { owner: "PathOfBuildingCommunity", name: "PathOfBuilding-PoE2" },
     userDirectory: "Path of Building (PoE2)",
-    settingsRootElement: "PathOfBuilding",
+    settingsRootElement: "PathOfBuilding2",
     cloudflareKvNamespace: "poe2",
   },
   le: {

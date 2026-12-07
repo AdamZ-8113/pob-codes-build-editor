@@ -55,7 +55,7 @@ test("About dialog is static markup with safe external links", () => {
 // Every shipped third-party component must be named in both the dialog and
 // THIRD_PARTY_NOTICES.md; the editor's own notice is LICENSE.
 const shippedComponents = [
-  "pob-web", "Path of Building Community",
+  "pob-web", "Path of Building Community", "Path of Building Community for Path of Exile 2", "sha2.lua", "LuaSocket",
   "base64.lua", "dkjson.lua", "lua-profiler.lua", "sha1", "xml.lua",
   "Lua 5.2.4", "luautf8", "Emscripten", "WasmFS", "musl libc", "libc++", "mimalloc", "zlib",
   "Liberation Sans", "Bitstream Vera Sans Mono", "Fontin", "Jos Buivenga",

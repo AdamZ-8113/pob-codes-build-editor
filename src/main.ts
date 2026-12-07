@@ -10,7 +10,9 @@ import { createTelemetryV1 } from "./telemetry-v1.ts";
 import { createConfigurationBridgeV1 } from "./configuration-v1.ts";
 import type { ConfigurationRequestV1 } from "./configuration-v1.ts";
 import { createBuildTransferV1, desktopBuildUrl } from "./build-transfer-v1.ts";
-import { payloadHintsForBuildCode } from "./launch-payload-hints.ts";
+import { fetchBoundedText } from "./bounded-response-v1.ts";
+import { inflateBuildCode, payloadHintsForXml } from "./launch-payload-hints.ts";
+import { editorGame, gameFromBuildXml, preferredGame, rememberGame } from "./editor-game.ts";
 import { bindAboutDialog } from "./about-dialog.ts";
 import { createDebugReportV1, sanitizeDiagnosticV1 } from "./debug-report.ts";
 import type { SanitizedDiagnosticV1 } from "./debug-report.ts";
@@ -41,6 +43,24 @@ telemetry.emit("build_editor_open_v1", { result: "opened", actionTarget: locatio
 if (import2Preview) performance.mark(`${performancePrefix}-shell-start`);
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const launchFragment = new URLSearchParams(location.hash.slice(1));
+const hintedGame = editorGame(launchFragment.get("game"));
+let game = hintedGame ?? editorGame(history.state?.editorGame) ?? preferredGame();
+const gameButtons = element("editor-game").querySelectorAll("button");
+function showSelectedGame() {
+  for (const button of gameButtons) button.setAttribute("aria-pressed", String(button.value === game));
+}
+showSelectedGame();
+for (const button of gameButtons) {
+  button.onclick = () => {
+    const next = editorGame(button.value);
+    if (!next || next === game) return;
+    if (buildListState?.mode === "BUILD" && !confirm("Close this build and switch games? Unsaved edits will be lost.")) return;
+    rememberGame(next);
+    history.replaceState({ editorGame: next }, "", location.pathname + location.search);
+    location.reload();
+  };
+}
 // Bind before startup so the legal notices stay reachable if PoB fails to start.
 bindAboutDialog({ trigger: element<HTMLButtonElement>("about-legal"), dialog: element<HTMLDialogElement>("about-dialog") });
 const fullscreenButton = element<HTMLButtonElement>("fullscreen");
@@ -68,6 +88,7 @@ let configuration: ReturnType<typeof createConfigurationBridgeV1> | undefined;
 let buildTransfer: ReturnType<typeof createBuildTransferV1> | undefined;
 let buildFolderImport: BuildFolderImportSidecar | undefined;
 let buildListState: BuildListState | undefined;
+let refreshBuildActions: (() => void) | undefined;
 let ready = false;
 let frames = 0;
 let lastStats: unknown;
@@ -141,7 +162,34 @@ async function main() {
   const payloadPrefetchEnabled = import2Preview
     ? options.get("payloadPrefetch") === "1"
     : options.get("payloadPrefetch") !== "0";
-  const contributorMock = import.meta.env.DEV && options.get("characterMock") === "1";
+  buildTransfer = createBuildTransferV1({ apiBaseUrl: publicRuntime.apiBaseUrl, getBuildCode: exportBuildCode });
+  const initialCode = launchFragment.get("code");
+  const initialBuild = launchFragment.get("build");
+  const localId = import.meta.env.DEV && launchFragment.get("localBuild");
+  const launchCode = import.meta.env.DEV && localId
+    ? fetchBoundedText("/local-api/build", {
+      method: "POST", headers: { "content-type": "application/json", "x-pob-local": "1" },
+      body: JSON.stringify({ id: localId }), credentials: "omit", redirect: "error",
+    }, { maxBytes: 8 * 1024 * 1024, timeoutMs: 25_000 }).then(({ response, text }) => {
+      if (!response.ok) throw new Error(response.status === 404 ? "Saved build was not found." : "Saved build could not be resolved.");
+      return text;
+    })
+    : initialCode || initialBuild ? buildTransfer.resolve(initialCode || initialBuild!) : undefined;
+  const initialImport = launchCode?.then(async code => {
+    const xml = await inflateBuildCode(code);
+    const buildGame = gameFromBuildXml(xml);
+    if (import2Preview) performance.mark(`${performancePrefix}-link-resolved`);
+    return { code, game: buildGame, prefixes: payloadHintsForXml(xml, buildGame) };
+  }).catch((error: unknown) => ({ error }));
+  // Existing links carry only a build ID or code. Inspect their actual XML
+  // before downloading a game. New links can overlap resolution with startup.
+  if (initialImport && !hintedGame) {
+    const resolved = await initialImport;
+    if ("game" in resolved) game = resolved.game;
+  }
+  showSelectedGame();
+  if (initialImport || hintedGame) history.replaceState({ editorGame: game }, "", location.pathname + location.search);
+  const contributorMock = game === "poe1" && import.meta.env.DEV && options.get("characterMock") === "1";
   const characterTransport: CharacterTransportV1 = contributorMock ? {
     enabled: true,
     async request(request: { path: string }) {
@@ -151,25 +199,10 @@ async function main() {
         ? { ok: true as const, data: { characters: [{ name: "FixtureRanger", class: "Ranger", level: 91, league: "Fixture League" }] } }
         : { ok: true as const, data: { items: { items: [], character: { name: "FixtureRanger" } }, passiveSkills: { hashes: [1, 2, 3], hashes_ex: [], mastery_effects: {} } } };
     },
-  } : import2Preview
+  } : import2Preview && game === "poe1"
     ? createPobCodesCharacterTransport({ origin: publicRuntime.siteOrigin })
     : createDisabledCharacterTransport();
   const characterHost = createCharacterHostV1({ transport: characterTransport });
-  buildTransfer = createBuildTransferV1({ apiBaseUrl: publicRuntime.apiBaseUrl, getBuildCode: exportBuildCode });
-  // Resolve a launch link while the runtime starts instead of after it is
-  // ready. The settled result is consumed after startup; a failure is reported
-  // then and leaves the normal build selector usable.
-  const initial = new URLSearchParams(location.hash.slice(1));
-  const initialCode = initial.get("code");
-  const initialBuild = initial.get("build");
-  const initialImport = initialCode || initialBuild
-    ? (initialCode ? Promise.resolve(initialCode) : buildTransfer.resolve(initialBuild!))
-      .then(code => {
-        if (import2Preview) performance.mark(`${performancePrefix}-link-resolved`);
-        return { code };
-      }, (error: unknown) => ({ error }))
-    : undefined;
-  if (initialImport) history.replaceState(null, "", location.pathname);
   let launchImportPending = Boolean(initialImport);
   let onNextFrame: (() => void) | undefined;
   const nextFrame = (timeoutMs: number) => new Promise<void>(resolve => {
@@ -238,7 +271,8 @@ async function main() {
       throw error;
     }
   };
-  driver = new Driver("release", import2Preview ? __IMPORT2_PAYLOAD_PREFIX__ : `${location.origin}/payload`, {
+  const payloadBase = import2Preview ? __IMPORT2_PAYLOAD_PREFIX__ : `${location.origin}/payload`;
+  driver = new Driver("release", game === "poe2" ? `${payloadBase}-poe2` : payloadBase, {
     onError: report,
     onFrame: (at, duration, stats) => {
       frames++; lastStats = stats;
@@ -272,13 +306,14 @@ async function main() {
     onDebugReport: handleDebugReport,
     onBuildListState: (state) => {
       buildListState = state;
+      refreshBuildActions?.();
       buildFolderImport?.update(state);
     },
   });
   // Start lazy packages the launch build will demand (for example a Timeless
   // Jewel table) while PoB boots, instead of during the import.
   const launchDriver = driver;
-  void initialImport?.then(result => "code" in result ? payloadHintsForBuildCode(result.code) : [])
+  void initialImport?.then(result => "prefixes" in result && result.game === game ? result.prefixes : [])
     .then(prefixes => launchDriver.prefetchPayloadPrefixes(prefixes)).catch(() => {});
   configuration = createConfigurationBridgeV1({
     getBuildCode: () => driver!.getBuildCode(), loadBuildFromCode: code => driver!.loadBuildFromCode(code),
@@ -286,12 +321,21 @@ async function main() {
   });
   const launchButton = element<HTMLButtonElement>("launch-build");
   const desktopButton = element<HTMLButtonElement>("desktop-pob");
-  const shareButtons = [desktopButton, launchButton];
-  const setShareButtonsDisabled = (disabled: boolean) => { for (const button of shareButtons) button.disabled = disabled; };
+  let shareBusy = true;
+  refreshBuildActions = () => {
+    const hasBuild = game === "poe1" || buildListState?.mode === "BUILD";
+    launchButton.disabled = shareBusy || !hasBuild || !publicRuntime.apiBaseUrl;
+    desktopButton.disabled = shareBusy || !hasBuild || (game === "poe1" && !publicRuntime.apiBaseUrl);
+  };
+  const setShareButtonsDisabled = (busy: boolean) => {
+    shareBusy = busy;
+    refreshBuildActions!();
+  };
   const shareDisplayedBuild = () => buildTransfer!.hasPendingShare ? buildTransfer!.retry() : buildTransfer!.share();
   setShareButtonsDisabled(true);
   launchButton.title = publicRuntime.apiBaseUrl ? "Generate, share, and open this build on PoB.Codes" : "PoB.Codes sharing is not configured for this release";
-  desktopButton.title = publicRuntime.apiBaseUrl ? "Generate, share, and open this build in the Path of Building desktop app" : "PoB.Codes sharing is not configured for this release";
+  desktopButton.title = game === "poe2" ? "Download this build for Path of Building 2" :
+    publicRuntime.apiBaseUrl ? "Generate, share, and open this build in the Path of Building desktop app" : "PoB.Codes sharing is not configured for this release";
   launchButton.onclick = async () => {
     const launched = window.open("about:blank", "_blank");
     if (launched) {
@@ -308,22 +352,35 @@ async function main() {
     } catch (error) {
       launched?.close();
       setHeaderStatus(error instanceof Error ? error.message : "PoB.Codes launch failed", "error");
-    } finally { setShareButtonsDisabled(!ready || !publicRuntime.apiBaseUrl); }
+    } finally { setShareButtonsDisabled(!ready); }
   };
   desktopButton.onclick = async () => {
     setShareButtonsDisabled(true); setHeaderStatus("Opening build in Desktop PoB...");
     try {
-      location.assign(desktopBuildUrl(await shareDisplayedBuild()));
-      setHeaderStatus("Build sent to Desktop PoB", "info", 4_000);
+      if (game === "poe2") {
+        const xml = await inflateBuildCode(await exportBuildCode());
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
+        link.href = url;
+        link.download = "PoB2 Build.xml";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        setHeaderStatus("Build downloaded for Desktop PoB", "info", 4_000);
+      } else {
+        location.assign(desktopBuildUrl(await shareDisplayedBuild()));
+        setHeaderStatus("Build sent to Desktop PoB", "info", 4_000);
+      }
     } catch (error) {
       setHeaderStatus(error instanceof Error ? error.message : "Desktop PoB launch failed", "error");
-    } finally { setShareButtonsDisabled(!ready || !publicRuntime.apiBaseUrl); }
+    } finally { setShareButtonsDisabled(!ready); }
   };
   await driver.start({
     legacyPayload: options.get("legacyPayload") === "1",
     allowLegacyPayloadFallback: !import2Preview,
     eagerPayload: options.get("eagerPayload") === "1",
-    userDirectory: import2Preview ? "PoB Codes Import2 Preview v1" : "Path of Building", settingsRootElement: "PathOfBuilding",
+    game,
+    userDirectory: game === "poe2" ? "Path of Building (PoE2)" : import2Preview ? "PoB Codes Import2 Preview v1" : "Path of Building",
+    settingsRootElement: game === "poe2" ? "PathOfBuilding2" : "PathOfBuilding",
     cloudflareKvPrefix: "", cloudflareKvAccessToken: undefined, cloudflareKvUserNamespace: undefined,
   });
   payloadProgress.startup(84, "Starting Path of Building");
@@ -331,8 +388,8 @@ async function main() {
   if (options.get("renderReuse") === "0") await driver.configureRenderReuse(false);
   await driver.attachToDOM(element("editor-window"), element("editor-accessibility"));
   startupReadiness.attached();
-  buildFolderImport = createBuildFolderImportSidecar(driver);
-  if (buildListState) buildFolderImport.update(buildListState);
+  if (game === "poe1") buildFolderImport = createBuildFolderImportSidecar(driver);
+  if (buildListState) buildFolderImport?.update(buildListState);
   // Import a launch build while the editor is attached (so PoB lays it out at
   // the real canvas size) but still hidden, so the first frame the user sees
   // is that build rather than the build selector.
@@ -342,7 +399,14 @@ async function main() {
     payloadProgress.startup(90, "Opening build");
     try {
       if ("error" in initialResult) throw initialResult.error;
-      await loadBuildFromCode(initialResult.code, initialBuild && !initialCode ? "saved-build" : "code", false);
+      if (initialResult.game !== game) {
+        // A stale or hand-edited hint must never import into the wrong engine.
+        launchFragment.set("game", initialResult.game);
+        history.replaceState(null, "", location.pathname + location.search + "#" + launchFragment);
+        location.reload();
+        return;
+      }
+      await loadBuildFromCode(initialResult.code, localId || (initialBuild && !initialCode) ? "saved-build" : "code", false);
       // Reveal only after a frame of the imported build replaced the hidden
       // selector. The import reply precedes that frame's callback.
       await nextFrame(1_000);
@@ -360,7 +424,7 @@ async function main() {
   // The driver's focus attempt happens while its surface is hidden. Restore
   // initial keyboard focus without stealing it from About or another control.
   if (document.activeElement === document.body) element("editor-window").querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
-  setShareButtonsDisabled(!publicRuntime.apiBaseUrl);
+  setShareButtonsDisabled(false);
   telemetry.emit("build_editor_ready_v1", { result: "ready", actionTarget: "cold", durationMs: Math.round(performance.now() - startupAt) });
   await driver.markPayloadReady();
   if (import2Preview) performance.mark(`${performancePrefix}-payload-ready`);
@@ -378,6 +442,7 @@ async function main() {
 // Local acceptance harness: these methods address the same displayed Lua instance.
 Object.defineProperty(window, "__DESKTOP_POB__", { value: {
   publicRuntime,
+  get game() { return game; },
   get ready() { return ready; }, get frames() { return frames; }, get stats() { return lastStats; },
   get errors() { return [...errors]; },
   getRuntimeProfile: (reset = false) => driver!.getRuntimeProfile(reset),
