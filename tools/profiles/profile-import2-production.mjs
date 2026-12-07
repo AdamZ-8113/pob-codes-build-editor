@@ -174,9 +174,9 @@ try {
   // An isolated read-only launch exercises the deployed beta and its static
   // assets without creating a build on the live API.
   const poe2Page = await context.newPage();
-  const poe2Paths = [];
+  const poe2Requests = [];
   const poe2Faults = [];
-  poe2Page.on("request", request => poe2Paths.push(new URL(request.url())));
+  poe2Page.on("request", request => poe2Requests.push({ url: new URL(request.url()), type: request.resourceType() }));
   poe2Page.on("pageerror", error => poe2Faults.push(error.message));
   await poe2Page.goto(target.href + "#code=" + poe2SmokeCode, { waitUntil: "domcontentloaded" });
   await poe2Page.waitForFunction(() => window.__DESKTOP_POB__?.ready || window.__DESKTOP_POB__?.errors.length, null, { timeout: 180_000 });
@@ -188,9 +188,20 @@ try {
   assert.equal(poe2.ready && poe2.isolated, true);
   assert.deepEqual([...poe2.errors, ...poe2Faults], []);
   const poe2Life = checkPoe2Export(await poe2Page.evaluate(() => window.__DESKTOP_POB__.getBuildCode()));
-  assert.ok(poe2Paths.some(url => url.pathname.endsWith("/payload-poe2/manifest.json")));
-  assert.ok(poe2Paths.every(url => url.protocol === "blob:" || url.protocol === "data:" ||
-    (url.origin === target.origin && (url.pathname.startsWith(basePath + "/") || url.pathname.startsWith(cloudflareManagedPrefix)))));
+  assert.ok(poe2Requests.some(({ url }) => url.pathname.endsWith("/payload-poe2/manifest.json")));
+  // Production HTML can include Cloudflare's integrity-tagged Web Analytics script.
+  const edgeScripts = await poe2Page.locator("script[data-cf-beacon][integrity][src]").evaluateAll(scripts => scripts.map(script => script.src));
+  const unexpectedPoe2Requests = poe2Requests.filter(({ url, type }) => {
+    if (url.protocol === "blob:" || url.protocol === "data:") return false;
+    if (url.origin === target.origin) {
+      return !url.pathname.startsWith(basePath + "/") && !url.pathname.startsWith(cloudflareManagedPrefix);
+    }
+    const edgeBeacon = !localPreview && type === "script" && url.origin === "https://static.cloudflareinsights.com" &&
+      /^\/beacon\.min\.js(?:\/v[a-zA-Z0-9]+)?$/.test(url.pathname) && edgeScripts.includes(url.href);
+    return !edgeBeacon;
+  });
+  assert.deepEqual(unexpectedPoe2Requests.map(({ url, type }) => [type, url.origin, url.pathname]), [],
+    "Unexpected network request while opening a PoE2 build");
   await poe2Page.close();
 
   const report = {
