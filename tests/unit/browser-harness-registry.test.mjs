@@ -81,7 +81,7 @@ test("CI discovers the registered browser command in an independently prepared j
   const harnessJob = workflow.slice(jobStart);
   assert.match(harnessJob, /persist-credentials: false/);
   assert.match(harnessJob, /npm ci --ignore-scripts/);
-  for (const command of ["npm run prepare", "node scripts/build/build-runtime.mjs", "npm run pack", "playwright install --with-deps chromium"]) {
+  for (const command of ["npm run prepare", "node scripts/build/build-runtime.mjs", "node scripts/build/pack.mjs", "playwright install --with-deps chromium"]) {
     assert.ok(harnessJob.indexOf(command) >= 0 && harnessJob.indexOf(command) < harnessJob.indexOf("npm run test:browser"), command);
   }
   assert.match(harnessJob, /BUILD_EDITOR_BROWSER_CHANNEL:\s*""/);

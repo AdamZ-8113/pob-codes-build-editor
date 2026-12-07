@@ -67,6 +67,7 @@ type AsyncDriverWorker = Comlink.Remote<DriverWorker> & {
 };
 
 export type FilesystemConfig = {
+  game?: "poe1" | "poe2";
   legacyPayload?: boolean;
   allowLegacyPayloadFallback?: boolean;
   eagerPayload?: boolean;
@@ -180,17 +181,20 @@ export class Driver {
       this.brokerWorker = brokerWorker;
       this.observeWorker(brokerWorker, "broker");
       this.broker = Comlink.wrap<AsyncBroker>(brokerWorker);
-      this.helpers = new HelperPool(
-        () => new HelperWorker(),
-        (id, port) => this.broker!.attachHelper(id, Comlink.transfer(port, [port]),
-          Comlink.proxy(() => this.helpers?.failMember(id))),
-        id => this.broker?.detachHelper(id) ?? Promise.resolve(),
-        ready => { void this.driverWorker?.configureUniqueHelpers(ready ? this.helpers?.profile().ready ?? 0 : 0).catch(() => {}); },
-        15000, runtimeGcPause(location.search, 'helper'),
-        (event, data, level) => this.diagnostic('worker', event, data, level),
-        (id, purpose) => this.broker!.setHelperPurpose(id, purpose),
-        helperMemoryPolicy(navigator as Navigator & { deviceMemory?: number }),
-      );
+      const poe1Helpers = fileSystemConfig.game !== "poe2";
+      if (poe1Helpers) {
+        this.helpers = new HelperPool(
+          () => new HelperWorker(),
+          (id, port) => this.broker!.attachHelper(id, Comlink.transfer(port, [port]),
+            Comlink.proxy(() => this.helpers?.failMember(id))),
+          id => this.broker?.detachHelper(id) ?? Promise.resolve(),
+          ready => { void this.driverWorker?.configureUniqueHelpers(ready ? this.helpers?.profile().ready ?? 0 : 0).catch(() => {}); },
+          15000, runtimeGcPause(location.search, 'helper'),
+          (event, data, level) => this.diagnostic('worker', event, data, level),
+          (id, purpose) => this.broker!.setHelperPurpose(id, purpose),
+          helperMemoryPolicy(navigator as Navigator & { deviceMemory?: number }),
+        );
+      }
       const channel = new MessageChannel();
       const eventChannel = new MessageChannel();
       const filesystemReady = this.broker.start(
@@ -244,11 +248,11 @@ export class Driver {
             return this.helpers?.runComparison(job) ?? Promise.resolve(null);
           }),
           runtimeGcPause(location.search, 'ui'),
-          new URLSearchParams(location.search).get('tooltipCache') === 'off' ? -1
+          !poe1Helpers || new URLSearchParams(location.search).get('tooltipCache') === 'off' ? -1
             : new URLSearchParams(location.search).get('tooltipCache') === 'calculator' ? 0 : 1,
           new URLSearchParams(location.search).get('textWidthCache') !== 'off',
-          this.nodePowerHelpers,
-          new URLSearchParams(location.search).get('itemComparisons') !== '0',
+          poe1Helpers && this.nodePowerHelpers,
+          poe1Helpers && new URLSearchParams(location.search).get('itemComparisons') !== '0',
         ),
       ]);
     } catch (error) {
@@ -313,6 +317,7 @@ export class Driver {
   }
 
   startHelpers() {
+    if (!this.helpers) return;
     const requested = this.requestedHelpers;
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);

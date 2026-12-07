@@ -6,7 +6,12 @@ with additional editing, rendering, and performance improvements.
 
 **[Open the editor →](https://pob.codes/browserpob/)**
 
-## What this fork improves
+Choose **PoE 1** or **PoE 2** at the right of the header. A direct visit remembers the
+last game you selected. Opening an exported build selects its own game.
+Both use the same fullscreen editor, loading display and About dialog.
+PoE2 runs the [pinned community beta](games/poe2/README.md).
+
+## What this fork improves in PoE1
 
 - Easier editing across the tree, skills, items, calcs, and import/export screens.
 - Faster item sorting, tooltips, and Power Reports, with calculation and cache fixes.
@@ -69,11 +74,13 @@ dependencies, browser profiles, reports, credentials, and private build data unt
 
 ## Imports and storage
 
-The hosted editor supports build codes, build files, public-account character
+The hosted PoE1 editor supports build codes, build files, public-account character
 imports, and build links supported by PoB Codes. Link imports, character imports,
-and the `Open Build` / `Desktop PoB` actions use the PoB Codes API. These network
-integrations are disabled in local development. The hosted editor does not include
-Path of Exile account login. Optional telemetry is disabled unless configured.
+and the `Open Build` / `Desktop PoB` actions use the PoB Codes API. The managed
+development editor can open saved builds through the local API. Public sharing
+and account character imports are disabled in local development. The hosted
+editor does not include Path of Exile account login. Optional telemetry is
+disabled unless configured.
 
 **Import Folder** copies lower-case `.xml` builds and their folder layout into
 browser-local storage. Files stay on this device and browser profile, even if

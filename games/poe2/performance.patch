@@ -1,0 +1,344 @@
+diff --git a/src/Classes/CalcsTab.lua b/src/Classes/CalcsTab.lua
+index 2c39f156cba6fa568a0d3dc04633fba245ff6cce..8981e667005fe7a8266efea58352f3dfec389c13 100644
+--- a/src/Classes/CalcsTab.lua
++++ b/src/Classes/CalcsTab.lua
+@@ -549,10 +549,15 @@ end
+ 
+ -- Estimate the offensive and defensive power of all unallocated nodes
+ function CalcsTabClass:PowerBuilder()
+ 	-- local timer_start = GetTime()
++	local useClusterPower = self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes
+-	local useFullDPS = self.powerStat and self.powerStat.stat == "FullDPS"
++	local useFullDPS = self.powerStat and self.powerStat.stat == "FullDPS" or false
+ 	local calcFunc, calcBase = self:GetMiscCalculator()
++	local options = { skipEHP = not (self.powerStat and self.powerStat.requiresEHP), skipTreeFullDPS = not useFullDPS }
++	local function calcPower(override)
++		return calcFunc(override, useFullDPS, nil, options)
++	end
+ 	local cache = { }
+ 	local distanceMap = { }
+ 	local distanceList = { }
+ 	local newPowerMax = {
+@@ -606,12 +611,14 @@ function CalcsTabClass:PowerBuilder()
+ 		t_insert(distanceList, { distance, nodes })
+ 	end
+ 	distanceMap = nil
+ 	table.sort(distanceList, function(a, b) return a[1] < b[1] end)
+-	-- Count eligible cluster nodes
+-	for _, node in pairs(self.build.spec.tree.clusterNodeMap) do
+-		if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[node.id] then
+-			total = total + 1
++	-- The Offence/Defence heat map never reads cluster scores.
++	if useClusterPower then
++		for _, node in pairs(self.build.spec.tree.clusterNodeMap) do
++			if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[node.id] then
++				total = total + 1
++			end
+ 		end
+ 	end
+ 
+ 	for _, data in ipairs(distanceList) do
+@@ -621,9 +628,9 @@ function CalcsTabClass:PowerBuilder()
+ 		end
+ 		for nodeId, node in pairs(nodes) do
+ 			if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
+ 				if not cache[node.modKey] then
+-					cache[node.modKey] = calcFunc({ addNodes = { [node] = true } }, useFullDPS)
++					cache[node.modKey] = calcPower({ addNodes = { [node] = true } })
+ 				end
+ 				local output = cache[node.modKey]
+ 				if self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
+ 					node.power.singleStat = self:CalculatePowerStat(self.powerStat, output, calcBase)
+@@ -634,9 +641,9 @@ function CalcsTabClass:PowerBuilder()
+ 						for _, node in pairs(node.path) do
+ 							pathNodes[node] = true
+ 						end
+ 						if distance > 1 then
+-							node.power.pathPower = self:CalculatePowerStat(self.powerStat, calcFunc({ addNodes = pathNodes }, useFullDPS), calcBase)
++							node.power.pathPower = self:CalculatePowerStat(self.powerStat, calcPower({ addNodes = pathNodes }), calcBase)
+ 						end
+ 					end
+ 				elseif not self.powerStat or not self.powerStat.ignoreForNodes then
+ 					node.power.offence, node.power.defence = self:CalculateCombinedOffDefStat(output, calcBase)
+@@ -649,9 +656,9 @@ function CalcsTabClass:PowerBuilder()
+ 					end
+ 				end
+ 			elseif node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
+ 				if not cache[node.modKey.."_remove"] then
+-					cache[node.modKey.."_remove"] = calcFunc({ removeNodes = { [node] = true } }, useFullDPS)
++					cache[node.modKey.."_remove"] = calcPower({ removeNodes = { [node] = true } })
+ 				end
+ 				local output = cache[node.modKey.."_remove"]
+ 				if self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
+ 					node.power.singleStat = self:CalculatePowerStat(self.powerStat, output, calcBase)
+@@ -661,9 +668,9 @@ function CalcsTabClass:PowerBuilder()
+ 						for _, node in pairs(node.depends) do
+ 							pathNodes[node] = true
+ 						end
+ 						if #node.depends > 1 then
+-							node.power.pathPower = self:CalculatePowerStat(self.powerStat, calcFunc({ removeNodes = pathNodes }, useFullDPS), calcBase)
++							node.power.pathPower = self:CalculatePowerStat(self.powerStat, calcPower({ removeNodes = pathNodes }), calcBase)
+ 						end
+ 					end
+ 				end
+ 			end
+@@ -679,21 +686,18 @@ function CalcsTabClass:PowerBuilder()
+ 	end
+ 
+ 	-- Calculate the impact of every cluster notable
+ 	-- used for the power report screen
+-	for nodeName, node in pairs(self.build.spec.tree.clusterNodeMap) do
++	for _, node in pairs(self.build.spec.tree.clusterNodeMap) do
+ 		if not node.power then
+ 			node.power = {}
+ 		end
+ 		wipeTable(node.power)
+-		if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
++		if useClusterPower and not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[node.id] then
+ 			if not cache[node.modKey] then
+-				cache[node.modKey] = calcFunc({ addNodes = { [node] = true } }, useFullDPS)
+-			end
+-			local output = cache[node.modKey]
+-			if self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
+-				node.power.singleStat = self:CalculatePowerStat(self.powerStat, output, calcBase)
++				cache[node.modKey] = calcPower({ addNodes = { [node] = true } })
+ 			end
++			node.power.singleStat = self:CalculatePowerStat(self.powerStat, cache[node.modKey], calcBase)
+ 			nodeIndex = nodeIndex + 1
+ 			if coroutine.running() and GetTime() - start > 100 then
+ 				if self.build.powerBuilderProgressCallback then
+ 					self.build.powerBuilderProgressCallback(m_floor(nodeIndex/total*100))
+diff --git a/src/Classes/ItemDBControl.lua b/src/Classes/ItemDBControl.lua
+index 47ba6bd35f7ba2b4c8ce2ec126329f359c55a3d5..33e50e264ba15ddce2e05eaa7dcfa947036b87e0 100644
+--- a/src/Classes/ItemDBControl.lua
++++ b/src/Classes/ItemDBControl.lua
+@@ -247,22 +247,52 @@ function ItemDBClass:ListBuilder()
+ 		end
+ 	end
+ 
+ 	if self.sortDetail and self.sortDetail.stat then -- stat-based
+-		local useFullDPS = self.sortDetail.stat == "FullDPS"
++		local sortDetail = self.sortDetail
++		local useFullDPS = sortDetail.stat == "FullDPS"
+ 		local start = GetTime()
+-		local calcFunc, calcBase = self.itemsTab.build.calcsTab:GetMiscCalculator(self.build)
+-		local weaponSet = self.itemsTab.build.calcsTab.mainEnv and self.itemsTab.build.calcsTab.mainEnv.weaponSet or (self.itemsTab.activeItemSet.useSecondWeaponSet and 2 or 1)
++		local build = self.itemsTab.build
++		local calcFunc = build.calcsTab:GetMiscCalculator(self.build)
++		local weaponSet = build.calcsTab.mainEnv and build.calcsTab.mainEnv.weaponSet or (self.itemsTab.activeItemSet.useSecondWeaponSet and 2 or 1)
++		local statCache
++		if self.dbType == "UNIQUE" then
++			if not self.statCache or self.statCacheRevision ~= build.outputRevision or self.statCacheCalculator ~= calcFunc then
++				self.statCache = { }
++				self.statCacheRevision = build.outputRevision
++				self.statCacheCalculator = calcFunc
++			end
++			local key = sortDetail.stat..":"..weaponSet
++			local bucket = self.statCache[key]
++			if not bucket or bucket.transform ~= sortDetail.transform then
++				bucket = { transform = sortDetail.transform, items = setmetatable({ }, { __mode = "k" }) }
++				self.statCache[key] = bucket
++			end
++			statCache = bucket.items
++		end
+ 		for itemIndex, item in ipairs(list) do
+-			item.measuredPower = nil
++			local measuredPower
++			local cachedItem = statCache and statCache[item]
++			if statCache and (not cachedItem or cachedItem.raw ~= item.raw) then
++				cachedItem = { raw = item.raw, scores = { } }
++				statCache[item] = cachedItem
++			end
+ 			for slotName, slot in pairs(self.itemsTab.slots) do
+-				if self.itemsTab:IsItemValidForSlot(item, slotName) and not slot.inactive and (not slot.weaponSet or slot.weaponSet == weaponSet) then
+-					local output = calcFunc(item.base.flask and { toggleFlask = item } or item.base.charm and { toggleCharm = item } or { repSlotName = slotName, repItem = item }, useFullDPS)
+-					local measuredPower = data.powerStatList.GetFromOutput(output, self.sortDetail)
+-					item.measuredPower = item.measuredPower and m_max(item.measuredPower, measuredPower) or measuredPower
++				-- Match item comparisons: the calculator's weapon set can differ from the displayed set.
++				if not slot.inactive and (slot.weaponSet == weaponSet or not slot.weaponSet and (not slot.shown or slot.shown()))
++					and self.itemsTab:IsItemValidForSlot(item, slotName) then
++					local score = cachedItem and cachedItem.scores[slotName]
++					if score == nil then
++						local output = calcFunc(item.base.flask and { toggleFlask = item } or item.base.charm and { toggleCharm = item } or { repSlotName = slotName, repItem = item }, useFullDPS)
++						score = data.powerStatList.GetFromOutput(output, sortDetail)
++						if cachedItem then
++							cachedItem.scores[slotName] = score
++						end
++					end
++					measuredPower = measuredPower and m_max(measuredPower, score) or score
+ 				end
+ 			end
+-			item.measuredPower = item.measuredPower or -math.huge
++			item.measuredPower = measuredPower or -math.huge
+ 			local now = GetTime()
+ 			if now - start > 50 then
+ 				self.defaultText = "^7Sorting... ("..m_floor(itemIndex/#list*100).."%)"
+ 				coroutine.yield()
+diff --git a/src/Classes/ItemsTab.lua b/src/Classes/ItemsTab.lua
+index bf7652d4ec8311afc6cb45141c3167fa38fd5cb1..9ab2ad248c288e13c050c4f66d4492abbfd98835 100644
+--- a/src/Classes/ItemsTab.lua
++++ b/src/Classes/ItemsTab.lua
+@@ -4476,29 +4476,33 @@ function ItemsTabClass:AddItemTooltip(tooltip, item, slot, dbMode, maxWidth)
+ 			return
+ 		end
+ 
+ 
+-		local slots = {}
+ 		local isUnique = item.rarity == "UNIQUE" or item.rarity == "RELIC"
+-		local currentSameUniqueCount = 0
+-		for _, compareSlot in ipairs(compareSlots) do
+-			local selItem, output = getReplacedItemAndOutput(compareSlot)
+-			local isSameUnique = isUnique and selItem and item.name == selItem.name
+-			if isUnique and isSameUnique and item.limit then
+-				currentSameUniqueCount = currentSameUniqueCount + 1
++		-- The limit depends only on the equipped items in eligible slots.
++		if item.limit then
++			local matchingSlots = { }
++			if isUnique then
++				for _, compareSlot in ipairs(compareSlots) do
++					local selItem = self.items[compareSlot.selItemId]
++					if selItem and item.name == selItem.name then
++						t_insert(matchingSlots, compareSlot)
++					end
++				end
+ 			end
+-			table.insert(slots,
+-				{ selItem = selItem, output = output, compareSlot = compareSlot, isSameUnique = isSameUnique })
+-		end
+-
+-		-- limited uniques: only compare to slots with the same item if more don't fit
+-		if currentSameUniqueCount == item.limit then
+-			for _, slotEntry in ipairs(slots) do
+-				if slotEntry.isSameUnique then
+-					addCompareForSlot(slotEntry.compareSlot, slotEntry.selItem, slotEntry.output)
++			if #matchingSlots == item.limit then
++				for _, compareSlot in ipairs(matchingSlots) do
++					addCompareForSlot(compareSlot)
+ 				end
++				return
+ 			end
+-			return
++		end
++
++		local slots = { }
++		for _, compareSlot in ipairs(compareSlots) do
++			local selItem, output = getReplacedItemAndOutput(compareSlot)
++			local isSameUnique = isUnique and selItem and item.name == selItem.name
++			t_insert(slots, { selItem = selItem, output = output, compareSlot = compareSlot, isSameUnique = isSameUnique })
+ 		end
+ 
+ 
+ 		-- either the same unique or same base type
+diff --git a/src/Classes/PassiveTreeView.lua b/src/Classes/PassiveTreeView.lua
+index 2365315cf88740c665d3ddf7a21d13d50b416bd2..54375c2ff9f6b818883871da1d79e9914d95dcb7 100644
+--- a/src/Classes/PassiveTreeView.lua
++++ b/src/Classes/PassiveTreeView.lua
+@@ -172,8 +172,9 @@ end
+ function PassiveTreeViewClass:Draw(build, viewPort, inputEvents)
+ 	local spec = build.spec
+ 	---@type PassiveTree
+ 	local tree = spec.tree
++	self.assetScreenWidth, self.assetScreenHeight = GetVirtualScreenSize()
+ 
+ 	local cursorX, cursorY = GetCursorPos()
+ 	local mOver = cursorX >= viewPort.x and cursorX < viewPort.x + viewPort.width and cursorY >= viewPort.y and cursorY < viewPort.y + viewPort.height
+ 
+@@ -1393,8 +1394,15 @@ function PassiveTreeViewClass:DrawAsset(data, x, y, scale, isHalf)
+ 		end
+ 	end
+ 	local width = data.width * scale
+ 	local height = data.height * scale
++	-- Compare viewports are screen-relative and may clip further. Use the full
++	-- screen here to keep all visible normal, comparison, and split artwork.
++	local extentX, extentY = math.abs(width), math.abs(height) * (isHalf and 2 or 1)
++	if self.assetScreenWidth and (x + extentX < -2 or y + extentY < -2
++		or x - extentX > self.assetScreenWidth + 2 or y - extentY > self.assetScreenHeight + 2) then
++		return
++	end
+ 	if isHalf then
+ 		DrawImage(data.handle, x - width, y - height * 2, width * 2, height * 2)
+ 		DrawImage(data.handle, x - width, y, width * 2, height * 2, 0, 1, 1, 0)
+ 	else
+diff --git a/src/Modules/Calcs.lua b/src/Modules/Calcs.lua
+index 0a4032a5e38303325a48dec30e2f580fac71ecc1..7727a531a972e1d3a43a545075de415ac4bbddc1 100644
+--- a/src/Modules/Calcs.lua
++++ b/src/Modules/Calcs.lua
+@@ -84,11 +84,15 @@ end
+ ---@field weaponSet integer?
+ ---@field mainSocketGroup integer?
+ ---@field skipWeaponSetContexts boolean?
+ 
++---@class MiscCalcOptions
++---@field skipEHP? boolean Skip effective hit pool and maximum hit estimations.
++---@field skipTreeFullDPS? boolean Respect useFullDPS=false in the Tree view.
++
+ -- Get calculator for other changes (adding/removing nodes, items, gems, etc)
+ ---@param build Build
+----@return fun(override?: CalcOverride, useFullDPS?: boolean, fastCalcOptions?: table): Output calcFunc
++---@return fun(override?: CalcOverride, useFullDPS?: boolean, fastCalcOptions?: table, options?: MiscCalcOptions): Output calcFunc
+ ---@return Output output
+ function calcs.getMiscCalculator(build)
+ 	-- Run base calculation pass
+ 	local env, cachedPlayerDB, cachedEnemyDB, cachedMinionDB = calcs.initEnv(build, "CALCULATOR")
+@@ -103,9 +107,9 @@ function calcs.getMiscCalculator(build)
+ 		env.player.output.FullDPS = fullDPS.combinedDPS
+ 		env.player.output.FullDotDPS = fullDPS.TotalDotDPS
+ 	end
+ 	local fastEnv
+-	return function(override, useFullDPS, fastCalcOptions)
++	return function(override, useFullDPS, fastCalcOptions, options)
+ 		if fastCalcOptions then
+ 			if fastCalcOptions.fullDPSOnly and usedFullDPS and useFullDPS then
+ 				-- The caller only reads the FullDPS roll-up (e.g. sorting gems by Full DPS), and
+ 				-- calcFullDPS builds its own environments, so the main-skill pass can be skipped entirely.
+@@ -131,10 +135,11 @@ function calcs.getMiscCalculator(build)
+ 		end
+ 		local env, cachedPlayerDB, cachedEnemyDB, cachedMinionDB = calcs.initEnv(build, "CALCULATOR", override)
+ 		-- we need to preserve the override somewhere for use by possible trigger-based build-outs with overrides
+ 		env.override = override
+-		calcs.perform(env)
+-		if (useFullDPS ~= false or build.viewMode == "TREE") and usedFullDPS then
++		calcs.perform(env, options and options.skipEHP)
++		local calculateFullDPS = useFullDPS ~= false or (build.viewMode == "TREE" and not (options and options.skipTreeFullDPS))
++		if calculateFullDPS and usedFullDPS then
+ 			-- prevent upcoming calculation from using Cached Data and thus forcing it to re-calculate new FullDPS roll-up
+ 			-- without this, FullDPS increase/decrease when for node/item/gem comparison would be all 0 as it would be comparing
+ 			-- A with A (due to cache reuse) instead of A with B
+ 			local fullDPS = calcs.calcFullDPS(build, "CALCULATOR", override, { cachedPlayerDB = cachedPlayerDB, cachedEnemyDB = cachedEnemyDB, cachedMinionDB = cachedMinionDB, env = nil})
+diff --git a/src/Modules/Data.lua b/src/Modules/Data.lua
+index ba67b329ebe10473f34b59c52e241629ca60ed38..63b9cd09c524b34defae821bcdf68f42d5b3d614 100644
+--- a/src/Modules/Data.lua
++++ b/src/Modules/Data.lua
+@@ -125,8 +125,9 @@ end
+ ---@field ignoreForNodes? boolean
+ ---@field ignoreForItems? boolean
+ ---@field reverseSort? boolean
+ ---@field itemField string?
++---@field requiresEHP? boolean
+ 
+ ---@type PowerStat[]
+ data.powerStatList = {
+ 	{ stat=nil, label="Offence/Defence", combinedOffDef=true, ignoreForItems=true },
+@@ -161,15 +162,15 @@ data.powerStatList = {
+ 	{ stat="TotalAttr", label="Total Attributes" },
+ 	{ stat="MeleeAvoidChance", label="Melee avoid chance" },
+ 	{ stat="SpellAvoidChance", label="Spell avoid chance" },
+ 	{ stat="ProjectileAvoidChance", label="Projectile avoid chance" },
+-	{ stat="TotalEHP", label="Effective Hit Pool" },
+-	{ stat="SecondMinimalMaximumHitTaken", label="Eff. Maximum Hit Taken" },
+-	{ stat="PhysicalTakenHit", label="Taken Phys dmg", transform=function(value) return -value end },
+-	{ stat="LightningTakenHit", label="Taken Lightning dmg", transform=function(value) return -value end },
+-	{ stat="ColdTakenHit", label="Taken Cold dmg", transform=function(value) return -value end },
+-	{ stat="FireTakenHit", label="Taken Fire dmg", transform=function(value) return -value end },
+-	{ stat="ChaosTakenHit", label="Taken Chaos dmg", transform=function(value) return -value end },
++	{ stat="TotalEHP", label="Effective Hit Pool", requiresEHP=true },
++	{ stat="SecondMinimalMaximumHitTaken", label="Eff. Maximum Hit Taken", requiresEHP=true },
++	{ stat="PhysicalTakenHit", label="Taken Phys dmg", transform=function(value) return -value end, requiresEHP=true },
++	{ stat="LightningTakenHit", label="Taken Lightning dmg", transform=function(value) return -value end, requiresEHP=true },
++	{ stat="ColdTakenHit", label="Taken Cold dmg", transform=function(value) return -value end, requiresEHP=true },
++	{ stat="FireTakenHit", label="Taken Fire dmg", transform=function(value) return -value end, requiresEHP=true },
++	{ stat="ChaosTakenHit", label="Taken Chaos dmg", transform=function(value) return -value end, requiresEHP=true },
+ 	{ stat="CritChance", label="Crit Chance" },
+ 	{ stat="CritMultiplier", label="Crit Multiplier" },
+ 	{ stat="BleedChance", label="Bleed Chance" },
+ 	{ stat="FreezeChance", label="Freeze Chance" },

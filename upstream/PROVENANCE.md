@@ -1,5 +1,9 @@
 # Vendored pob-web runtime
 
+The same browser driver hosts the [Path of Building 2 beta](../games/poe2/README.md).
+Its [source pin](../games/poe2/source-pin.json), [upstream license](../games/poe2/LICENSE.md)
+and [performance patch review](../games/poe2/performance.md) belong to the PoE2 payload.
+
 Source: <https://github.com/atty303/pob-web>
 
 Revision: `db9fd4a097476039387261e3aabc4cd08d3747a3` (retrieved 2026-09-28 UTC).

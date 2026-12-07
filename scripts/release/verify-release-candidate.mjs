@@ -244,7 +244,7 @@ export async function verifyReleaseCandidate({ recordFile, inventoryFile, archiv
   const [recordBytes, inventoryBytes] = await Promise.all([readFile(recordFile), readFile(inventoryFile)]);
   const record = JSON.parse(recordBytes);
   const inventory = JSON.parse(inventoryBytes);
-  if (record?.schemaVersion !== 1 || record.contractVersion !== 2 || !/^[a-f0-9]{24}$/.test(record.generation ?? "") ||
+  if (record?.schemaVersion !== 1 || ![2, 3].includes(record.contractVersion) || !/^[a-f0-9]{24}$/.test(record.generation ?? "") ||
       record.predecessor !== null || !/^[a-f0-9]{40}$/.test(record.publicCommit ?? "")) {
     throw new Error("Candidate release record identity is invalid");
   }

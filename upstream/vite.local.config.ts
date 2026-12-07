@@ -12,7 +12,10 @@ import { publicConfig } from "../scripts/lib/public-config.mjs";
 
 const upstream = dirname(fileURLToPath(import.meta.url));
 const root = dirname(upstream);
-const payload = join(root, ".runtime/payload");
+const payloads = new Map([
+  ["/payload", join(root, ".runtime/payload")],
+  ["/payload-poe2", join(root, ".runtime/payload-poe2")],
+]);
 const publicRuntime = publicConfig();
 
 export default defineConfig({
@@ -68,7 +71,9 @@ export default defineConfig({
     {
       name: "localhost-desktop-services",
       configureServer(server) {
-        if (!existsSync(join(payload, "root.zip"))) throw new Error("Build Editor assets are missing. Run npm run pack first.");
+        if (![...payloads.values()].some(payload => existsSync(join(payload, "manifest.json")))) {
+          throw new Error("Build Editor assets are missing. Run npm run pack first.");
+        }
         if (!existsSync(join(upstream, "packages/driver/dist/release/driver.wasm"))) throw new Error("Desktop PoB WASM is missing. Run the desktop runtime build first.");
         const lanHosts: string[] = JSON.parse(server.config.define?.__DESKTOP_DEV_LAN_HOSTS__ as string ?? "[]");
         const services = createLocalServices({ lanHosts: server.config.server.https ? lanHosts : [] });
@@ -80,7 +85,7 @@ export default defineConfig({
           next();
         });
         server.middlewares.use("/local-api", services.middleware);
-        server.middlewares.use("/payload", async (req, res) => {
+        for (const [prefix, payload] of payloads) server.middlewares.use(prefix, async (req, res) => {
           try {
             if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405).end(); return; }
             const name = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);

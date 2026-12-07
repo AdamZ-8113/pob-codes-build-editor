@@ -1,3 +1,5 @@
+import { gameFromBuildXml, type EditorGame } from "./editor-game.ts";
+
 /**
  * Lazy payload a launch build will demand during import. Hints only start
  * background downloads earlier: a missed hint falls back to PoB's demand load,
@@ -14,12 +16,14 @@ const TIMELESS_FILES: readonly [RegExp, string][] = [
 ];
 
 export async function payloadHintsForBuildCode(code: string): Promise<string[]> {
-  return payloadHintsForXml(await inflateBuildCode(code));
+  const xml = await inflateBuildCode(code);
+  return payloadHintsForXml(xml, gameFromBuildXml(xml));
 }
 
-export function payloadHintsForXml(xml: string): string[] {
+export function payloadHintsForXml(xml: string, game: EditorGame = "poe1"): string[] {
   const prefixes = new Set<string>();
   for (const match of xml.matchAll(/\btreeVersion="([0-9A-Za-z_]{1,32})"/g)) prefixes.add(`/TreeData/${match[1]}/`);
+  if (game === "poe2") return [...prefixes];
   // Restrict jewel names to item text so notes or build names cannot hint 30 MB tables.
   const items = xml.match(/<Items\b[\s\S]*?<\/Items>/)?.[0] ?? "";
   for (const [pattern, file] of TIMELESS_FILES) {
@@ -28,7 +32,8 @@ export function payloadHintsForXml(xml: string): string[] {
   return [...prefixes];
 }
 
-async function inflateBuildCode(code: string): Promise<string> {
+export async function inflateBuildCode(code: string): Promise<string> {
+  if (code.length > 8 * 1024 * 1024) throw new Error("Build code exceeds the size limit.");
   const binary = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
   const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
@@ -41,7 +46,7 @@ async function inflateBuildCode(code: string): Promise<string> {
     total += value.byteLength;
     if (total > MAX_XML_BYTES) {
       await reader.cancel();
-      throw new Error("Build code expands beyond the hint limit");
+      throw new Error("Build XML exceeds the size limit.");
     }
     text.push(decoder.decode(value, { stream: true }));
   }

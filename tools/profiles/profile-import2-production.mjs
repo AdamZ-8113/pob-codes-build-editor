@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { cpus } from "node:os";
 import { writeFile } from "node:fs/promises";
+import { checkPoe2Export, poe2SmokeCode } from "../../games/poe2/smoke-fixture.mjs";
 
 const target = new URL(process.env.IMPORT2_ORIGIN ?? `${publicConfig().siteOrigin}${basePath}/`);
 const cloudflareManagedPrefix = "/cdn-cgi/";
@@ -170,8 +171,31 @@ try {
   assert.match(await legacy.locator("#status").textContent(), /legacy payload is unavailable/i);
   await legacy.close();
 
+  // An isolated read-only launch exercises the deployed beta and its static
+  // assets without creating a build on the live API.
+  const poe2Page = await context.newPage();
+  const poe2Paths = [];
+  const poe2Faults = [];
+  poe2Page.on("request", request => poe2Paths.push(new URL(request.url())));
+  poe2Page.on("pageerror", error => poe2Faults.push(error.message));
+  await poe2Page.goto(target.href + "#code=" + poe2SmokeCode, { waitUntil: "domcontentloaded" });
+  await poe2Page.waitForFunction(() => window.__DESKTOP_POB__?.ready || window.__DESKTOP_POB__?.errors.length, null, { timeout: 180_000 });
+  const poe2 = await poe2Page.evaluate(() => ({
+    game: window.__DESKTOP_POB__.game, ready: window.__DESKTOP_POB__.ready, errors: window.__DESKTOP_POB__.errors,
+    isolated: crossOriginIsolated,
+  }));
+  assert.equal(poe2.game, "poe2");
+  assert.equal(poe2.ready && poe2.isolated, true);
+  assert.deepEqual([...poe2.errors, ...poe2Faults], []);
+  const poe2Life = checkPoe2Export(await poe2Page.evaluate(() => window.__DESKTOP_POB__.getBuildCode()));
+  assert.ok(poe2Paths.some(url => url.pathname.endsWith("/payload-poe2/manifest.json")));
+  assert.ok(poe2Paths.every(url => url.protocol === "blob:" || url.protocol === "data:" ||
+    (url.origin === target.origin && (url.pathname.startsWith(basePath + "/") || url.pathname.startsWith(cloudflareManagedPrefix)))));
+  await poe2Page.close();
+
   const report = {
     target: target.origin + target.pathname,
+    poe2: { ...poe2, life: poe2Life },
     browser: browser.version(),
     cpu: cpus()[0]?.model,
     logicalCores: cpus().length,

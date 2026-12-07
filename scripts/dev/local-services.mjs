@@ -3,6 +3,7 @@ import https from "node:https";
 import { lookup } from "node:dns/promises";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { devRequestHost } from "./dev-network.mjs";
+import { fetchBoundedText } from "../../src/bounded-response-v1.ts";
 
 const hosts = new Set(["www.pathofexile.com", "pathofexile.com", "api.pathofexile.com", "pob.codes", "api.pob.codes", "pobb.in", "pastebin.com", "pastebinp.com", "poe.ninja"]);
 const loopback = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
@@ -108,7 +109,7 @@ function sameState(a, b) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export function createLocalServices({ remoteRequest, callbackPorts = [49082, 49083, 49084], lanHosts = /** @type {string[]} */([]) } = {}) {
+export function createLocalServices({ remoteRequest, rawFetch = fetch, callbackPorts = [49082, 49083, 49084], lanHosts = /** @type {string[]} */([]) } = {}) {
   const sessions = new Map(); let activeRequests = 0;
   async function startOAuth({ url: value, timeoutMs = 60_000 }) {
     const url = allowedRemote(value);
@@ -156,7 +157,7 @@ export function createLocalServices({ remoteRequest, callbackPorts = [49082, 490
   }
   async function middleware(request, response, next) {
     const route = request.url?.split("?")[0];
-    if (!["/fetch", "/oauth/start", "/oauth/poll", "/oauth/cancel"].includes(route)) { next(); return; }
+    if (!["/build", "/fetch", "/oauth/start", "/oauth/poll", "/oauth/cancel"].includes(route)) { next(); return; }
     if (!localRequest(request, lanHosts)) { json(response, 403, { error: "Only the same-origin local editor can use this service." }); return; }
     if (route.startsWith("/oauth/") && !["localhost", "127.0.0.1", "[::1]"].includes(new URL(request.headers.origin).hostname)) {
       json(response, 403, { error: "Account OAuth requires the PC's localhost editor. Export a build code there and import it on this device." }); return;
@@ -165,7 +166,20 @@ export function createLocalServices({ remoteRequest, callbackPorts = [49082, 490
     activeRequests++;
     try {
       const payload = await readJson(request);
-      if (route === "/fetch") {
+      if (route === "/build") {
+        if (typeof payload.id !== "string" || !/^[A-Za-z0-9_-]{8,40}$/.test(payload.id)) {
+          json(response, 400, { error: "Invalid saved build ID." });
+          return;
+        }
+        const read = origin => fetchBoundedText(`${origin}/${payload.id}/raw`, {
+          method: "GET", credentials: "omit", redirect: "error", headers: { accept: "text/plain" },
+        }, { fetchImpl: rawFetch, maxBytes: maxRequest, timeoutMs: 10_000 });
+        let raw = await read("http://127.0.0.1:8787");
+        if (raw.response.status === 404) raw = await read("https://api.pob.codes");
+        response.writeHead(raw.response.ok ? 200 : raw.response.status === 404 ? 404 : 502,
+          { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        response.end(raw.response.ok ? raw.text : "");
+      } else if (route === "/fetch") {
         try { json(response, 200, await fetchRemote(payload, remoteRequest)); }
         catch { json(response, 200, { body: "", headers: {}, error: "The local bridge could not complete this request. Check the destination and connection." }); }
       } else if (route === "/oauth/start") json(response, 200, await startOAuth(payload));

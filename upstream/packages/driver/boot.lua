@@ -145,6 +145,7 @@ dofile("Launch.lua")
 -- pob-web related custom code
 --
 local mainObject = GetMainObject()
+local poe2 = package.searchpath("browser-poe2", package.path) ~= nil
 local buildListHost
 flushCalculations = calculationScheduler.flush
 configureCalculationScheduling = calculationScheduler.configure
@@ -183,12 +184,19 @@ mainObject["OnInit"] = function(self)
     -- still transition to BUILD after startup through the normal bridge.
     self.main:SetMode("LIST")
     buildListHost = createBuildListHost(self.main, HostBuildListState, RequestFrames, GetScreenScale)
-    self.main.controls.checkUpdate.shown = function()
-        return false
+    if self.main.controls.checkUpdate then
+        self.main.controls.checkUpdate.shown = function()
+            return false
+        end
     end
     local buildMode = self.main.modes["BUILD"]
     local frame = self.main.OnFrame
     self.main.OnFrame = function(main, ...)
+        if poe2 then
+            frame(main, ...)
+            buildListHost:observe()
+            return
+        end
         if main.newMode then calculationScheduler.flush() end
         calculationScheduler.beforeFrame(main.inputEvents)
         updateItemComparisons()
@@ -208,6 +216,7 @@ mainObject["OnInit"] = function(self)
         calculationScheduler.cancel()
         initBuild(build, ...)
         installOAuthLogoutHook(build)
+        if poe2 then return end
         local tooltipCacheMode = GetRuntimeItemTooltipCacheMode()
         installItemTooltipCache(build, nil, tooltipCacheMode == 1 and 'operations' or tooltipCacheMode == -1 and 'off' or 'calculator')
         installItemComparisonWorkers(build)

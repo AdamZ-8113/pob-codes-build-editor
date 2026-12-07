@@ -32,3 +32,9 @@ test("decodes a URL-safe build code before hinting", async () => {
 test("rejects input that is not a compressed build", async () => {
   await assert.rejects(payloadHintsForBuildCode("bm90LWEtYnVpbGQtY29kZQ"));
 });
+
+test("a PoE2 link preloads its own tree versions and skips PoE1 jewel tables", async () => {
+  const build = '<PathOfBuilding2><Spec treeVersion="0_5"/><Items><Item>Lethal Pride</Item></Items></PathOfBuilding2>';
+  const code = deflateSync(Buffer.from(build)).toString("base64url");
+  assert.deepEqual(await payloadHintsForBuildCode(code), ["/TreeData/0_5/"]);
+});

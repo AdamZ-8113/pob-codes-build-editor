@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "game": "poe2",
+  "repository": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git",
+  "branch": "beta",
+  "revision": "df551300d039b920fb5306e5d1aa77bf4a2a6afb",
+  "tree": "e396bf925c11a9463bdec78858cd0c1439ead5a1",
+  "publishedAt": "2026-12-04T12:25:02Z",
+  "version": "0.23.1-97b8e1d34",
+  "licenseSha256": "b61f62cf2b8e301ef2a4a3c5f7de9460fea53327edf9f260b7c746502fc6bf97",
+  "compatibilityPatchSha256": "3fcc0e860a69bcfd12184dc9a4227843f7a711b34d30c9d2dc58cc54660f0c5e"
+}

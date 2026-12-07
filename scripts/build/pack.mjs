@@ -1,27 +1,24 @@
-import { spawnSync } from 'node:child_process';
-import { mkdir, readFile, writeFile, access, rm } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256, validateSourceLedger, validatePreparedRelevance, validateCompositeTree } from './source-ledger.mjs';
 import { buildLuaRunner, generateSupplement, generatorInputs, verifyPackedSupplement } from './mod-cache/supplement.mjs';
+import { appDir, runtimeDir, exists, run, succeeds, packPayload, payloadIdentity, payloadMatches, readProvenance } from './pack-common.mjs';
 
-const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const runtimeDir = join(appDir, '.runtime');
+const args = process.argv.slice(2);
+if (args.length === 1 && args[0] === '--game=poe2') {
+  const { packPoe2 } = await import('../../games/poe2/pack.mjs');
+  await packPoe2();
+  process.exit(0);
+}
+if (args.length && !(args.length === 1 && args[0] === '--game=poe1')) {
+  throw new Error('Usage: node scripts/build/pack.mjs [--game=poe1|--game=poe2]');
+}
+
 const payloadDir = join(runtimeDir, 'payload');
 const { pinBytes, pin, overlayBytes, compositeBytes: patch } = await validateSourceLedger(appDir);
 const sourceDir = join(runtimeDir, `source-${pin.compositePatch.patchSha256.slice(0, 12)}`);
 const patchFile = join(appDir, pin.compositePatch.patchFile);
-const run = (command, args, cwd = appDir) => {
-  const commandArgs = command === 'git' ? ['-c', `safe.directory=${cwd}`, '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', ...args] : args;
-  const result = spawnSync(command, commandArgs, { cwd, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-  if (result.error || result.status !== 0) throw new Error(`${command} ${commandArgs.join(' ')} failed:\n${result.error?.message ?? ''}${result.stdout ?? ''}${result.stderr ?? ''}`);
-  return result.stdout.trim();
-};
-const succeeds = (command, args, cwd = appDir) => {
-  const commandArgs = command === 'git' ? ['-c', `safe.directory=${cwd}`, '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', ...args] : args;
-  return spawnSync(command, commandArgs, { cwd, stdio: 'ignore', windowsHide: true }).status === 0;
-};
-const exists = async (path) => access(path).then(() => true, () => false);
 
 await mkdir(runtimeDir, { recursive: true });
 if (!(await exists(join(sourceDir, '.git')))) {
@@ -78,7 +75,9 @@ const inputHash = sha256(Buffer.concat([
   patch,
   ...overlayBytes,
   await readFile(fileURLToPath(import.meta.url)),
+  await readFile(join(appDir, 'scripts/build/pack-common.mjs')),
   await readFile(join(appDir, 'upstream/packages/packer/src/pack.ts')),
+  await readFile(join(appDir, 'upstream/image-asset.ts')),
   await readFile(join(appDir, 'upstream/packages/packer/src/packages.ts')),
   await readFile(join(appDir, 'upstream/packages/packer/src/calculation-adapter.ts')),
   await readFile(join(appDir, 'upstream/packages/packer/src/timeless-adapter.ts')),
@@ -113,30 +112,18 @@ const inputHash = sha256(Buffer.concat([
   await readFile(join(appDir, 'upstream/deno.lock')),
 ]));
 const provenanceFile = join(payloadDir, 'provenance.json');
-if (await exists(provenanceFile)) {
-  const previous = JSON.parse(await readFile(provenanceFile, 'utf8'));
-  const packagesValid = previous.packages && await exists(join(payloadDir, 'manifest.json')) &&
-    previous.manifestSha256 === sha256(await readFile(join(payloadDir, 'manifest.json'))) &&
-    (await Promise.all(previous.packages.map(async hash => /^[a-f0-9]{64}$/.test(hash) &&
-      await exists(join(payloadDir, 'packages', `${hash}.zip`)) && hash === sha256(await readFile(join(payloadDir, 'packages', `${hash}.zip`)))))).every(Boolean);
-  if (packagesValid && previous.inputSha256 === inputHash && await exists(join(payloadDir, 'root')) && await exists(join(payloadDir, 'root.zip')) && previous.rootZipSha256 === sha256(await readFile(join(payloadDir, 'root.zip')))) {
-    console.log(`Pinned full PoB payload ready: ${payloadDir}`);
-    process.exit(0);
-  }
+if (await payloadMatches(payloadDir, inputHash, await readProvenance(payloadDir))) {
+  console.log(`Pinned full PoB payload ready: ${payloadDir}`);
+  process.exit(0);
 }
 await mkdir(payloadDir, { recursive: true });
-const packer = (destination, option) => {
-  const packed = spawnSync(process.env.DENO ?? 'deno', ['run', '--allow-read', `--allow-write=${resolve(destination)}`, '--allow-env',
-    'packages/packer/src/pack.ts', sourceDir, destination, option], { cwd: join(appDir, 'upstream'), stdio: 'inherit' });
-  if (packed.error || packed.status !== 0) throw new Error(packed.error?.message ?? `PoB packer exited ${packed.status}`);
-};
 // Generate the mastery-option ModCache supplement from the exact adapted
 // sources that are packed, then prove the packed payload against PoB's parser.
 const modCacheDir = join(runtimeDir, 'mod-cache-supplement');
 await rm(modCacheDir, { recursive: true, force: true });
 await mkdir(modCacheDir, { recursive: true });
 console.log(`Generating the ${modCacheSupplement.treeVersion} mastery-option ModCache supplement…`);
-packer(join(modCacheDir, 'stage'), '--stage');
+packPayload(sourceDir, join(modCacheDir, 'stage'), '--stage');
 const runnerDir = await buildLuaRunner(runtimeDir);
 const generated = await generateSupplement({ runnerDir, stageRoot: join(modCacheDir, 'stage', 'root'),
   workDir: join(modCacheDir, 'generate'), ledger: modCacheSupplement });
@@ -144,7 +131,7 @@ const supplementFile = join(modCacheDir, 'supplement.lua');
 await writeFile(supplementFile, generated.supplement);
 await rm(join(modCacheDir, 'stage'), { recursive: true, force: true });
 console.log(`Packing full desktop PoB ${pin.branch} ${pin.revision} with PRs ${pin.overlays.filter(overlay => overlay.kind === 'upstream-pr').map(overlay => `#${overlay.number}`).join(', ')}…`);
-packer(payloadDir, `--mod-cache-supplement=${supplementFile}`);
+packPayload(sourceDir, payloadDir, `--mod-cache-supplement=${supplementFile}`);
 const verified = await verifyPackedSupplement({ runnerDir, payloadDir, shippedModCache: join(sourceDir, 'src/Data/ModCache.lua'),
   workDir: join(modCacheDir, 'verify'), ledger: modCacheSupplement });
 await rm(modCacheDir, { recursive: true, force: true });
@@ -169,8 +156,6 @@ await writeFile(provenanceFile, `${JSON.stringify({
     },
   },
   inputSha256: inputHash,
-  manifestSha256: sha256(await readFile(join(payloadDir, 'manifest.json'))),
-  packages: JSON.parse(await readFile(join(payloadDir, 'manifest.json'), 'utf8')).packages.map(p => p.sha256),
-  rootZipSha256: sha256(await readFile(join(payloadDir, 'root.zip'))),
+  ...await payloadIdentity(payloadDir),
 }, null, 2)}\n`);
 console.log(`Pinned full PoB payload ready: ${payloadDir}`);

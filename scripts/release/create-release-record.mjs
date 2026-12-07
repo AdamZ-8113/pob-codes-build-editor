@@ -26,7 +26,7 @@ if (!publicCommit) {
 }
 const record = {
   schemaVersion: 1,
-  contractVersion: 2,
+  contractVersion: 3,
   generation: release.current,
   predecessor: release.retained[0] ?? null,
   publicCommit,
@@ -44,6 +44,7 @@ const record = {
     driverMjsSha256: await fileSha256("upstream/packages/driver/dist/release/driver.mjs"),
     driverWasmSha256: await fileSha256("upstream/packages/driver/dist/release/driver.wasm"),
   },
+  poe2: release.poe2,
   payload: {
     manifestSha256: release.payloadManifestSha256,
     provenanceSha256: await fileSha256(".runtime/payload/provenance.json"),

@@ -14,29 +14,39 @@ try {
   await page.waitForFunction(() => window.__DESKTOP_POB__?.ready, null, { timeout: 120_000 });
   assert.equal(await page.locator('[contenteditable="true"]').evaluate(element => getComputedStyle(element).cursor), "default",
     "PoB canvas uses the arrow cursor instead of the editable-text I-beam");
-  for (const width of [2000, 1600, 721, 720, 390, 320]) {
+  for (const width of [2000, 1600, 1281, 1001, 1000, 781, 780, 640, 551, 550, 390, 320]) {
     await page.setViewportSize({width,height:900});
     await page.waitForTimeout(250);
     const layout = await page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
+      const game = document.querySelector("#editor-game");
+      const selected = game.querySelector('[aria-pressed="true"]');
+      const selectedStyle = getComputedStyle(selected);
       return {header:rect("header"),nav:rect("nav"),actions:rect(".site-header-actions"),controls:rect("#editor-accessibility"),canvas:rect("canvas"),
-        fullscreen:rect("#fullscreen"),launch:rect("#launch-build"),about:rect("#about-legal"),
+        game:rect("#editor-game"),inset:parseFloat(getComputedStyle(document.querySelector(".site-header-inner")).paddingRight),
+        switchRadius:getComputedStyle(game).borderRadius, switchBackground:getComputedStyle(game).backgroundColor,
+        selected:[selected.textContent, selectedStyle.color, selectedStyle.backgroundColor, selectedStyle.boxShadow,
+          selectedStyle.fontSize, selectedStyle.fontWeight, selectedStyle.lineHeight, selectedStyle.paddingInlineStart],
         buttons:[...document.querySelectorAll("#editor-accessibility button")].map(e=>e.getBoundingClientRect().toJSON())};
     });
     assert.equal(layout.buttons.length,2);
+    assert.ok(layout.game.left >= layout.nav.right);
+    assert.ok(Math.abs(width - layout.game.right - layout.inset) < 0.02, "Align the game switch to the right content edge");
+    assert.equal(layout.game.top, 10);
+    assert.equal(layout.game.height, 31);
+    assert.equal(layout.switchRadius, "6px");
+    assert.equal(layout.switchBackground, "rgb(17, 17, 17)");
+    assert.deepEqual(layout.selected, ["PoE 1", "rgb(175, 128, 64)", "rgb(22, 22, 22)",
+      "rgb(175, 128, 64) 0px 2px 0px 0px inset", "13px", "400", "normal", width <= 640 ? "6px" : "9px"]);
     for (const button of layout.buttons) {
       assert.ok(button.left >= 0 && button.right <= width && button.bottom <= layout.header.bottom);
       assert.ok(button.width >= 44 && button.height >= 44);
     }
     assert.ok(layout.canvas.top >= layout.header.bottom,"Header must not obscure the canvas");
-    if (width <= 720) assert.ok(layout.controls.top >= layout.nav.bottom,"Mobile controls belong below links");
-    else assert.ok(layout.controls.top < layout.nav.bottom,"Desktop controls share the navigation row");
-    if (width === 2000) {
-      const primaryActionsOffset = layout.fullscreen.left - layout.actions.left;
-      assert.ok(primaryActionsOffset >= 99 && primaryActionsOffset <= 101,
-        "Wide-screen primary actions align over PoB's dropdown controls");
-      assert.ok(layout.about.left >= 1720 && layout.about.left <= 1750,
-        "Moving primary actions does not disturb the Loadouts-aligned tools");
+    if (width <= 780) assert.ok(layout.controls.top >= Math.max(layout.nav.bottom, layout.game.bottom), "Mobile controls belong below the navigation and game switch");
+    else {
+      assert.ok(layout.controls.top < layout.nav.bottom, "Desktop controls share the navigation row");
+      assert.ok(layout.actions.right <= layout.game.left, "Desktop controls fit to the left of the game switch");
     }
     const tools = page.getByRole("button",{name:"WebAssembly tools",exact:true});
     await tools.click();
@@ -114,14 +124,14 @@ try {
     assert.equal(statusLayout.header.height,headerHeight,"Errors must not add a header row");
     assert.equal(statusLayout.font,"500","Match the site's computed font weight");
     if (width === 1600) {
-      assert.ok(layout.actions.left < 925,"Build actions shift toward the native dropdown controls");
       assert.equal(statusLayout.brand.x,119.5,"Match the site header's actual navigation position");
-      assert.equal(statusLayout.brand.y,10,"Match the core site's top spacing");
-      assert.equal(layout.canvas.top,49,"Keep 10px beneath the 29px header row");
+      assert.equal(statusLayout.brand.y,11,"Center navigation next to the site game switch");
+      assert.equal(layout.canvas.top,51,"Keep 10px beneath the 31px header row");
       const centerY = rect => rect.y + rect.height/2;
       assert.equal(centerY(statusLayout.brand),centerY(layout.controls),"Navigation and accessibility controls must share a vertical center");
       assert.equal(centerY(statusLayout.status),centerY(layout.controls),"Status must align with the header controls");
-      assert.equal(statusLayout.status.x+statusLayout.status.width/2,width/2,"Center status in the header");
+      assert.ok(statusLayout.status.x >= layout.nav.right && statusLayout.status.right <= layout.actions.left,
+        "Header status fits between the navigation and editor actions");
     }
     await page.evaluate(() => {
       const status = document.querySelector("#status");

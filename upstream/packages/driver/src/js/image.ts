@@ -1,5 +1,6 @@
 import * as zstd from "@bokuweb/zstd-wasm";
 import { Format, parseDDSDX10, Target, Texture } from "dds";
+import { readTextureBytes } from "../../../../image-asset.ts";
 import { decodeBc7Texture } from "./bc7.ts";
 import { log, tag } from "./logger.ts";
 
@@ -130,21 +131,26 @@ export class ImageRepository {
 
   private async loadResource(holder: TextureHolder, src: string, flags: number, id: string): Promise<boolean> {
     const type = src.endsWith(".dds.zst") ? "Texture" : "Image";
-    const r = await fetch(this.prefix + src, { referrerPolicy: "no-referrer" });
+    const url = this.prefix + src;
+    const request = { referrerPolicy: "no-referrer" } as const;
+    const r = await fetch(url, request);
     if (r.ok) {
-      const blob = await r.blob();
       if (type === "Texture") {
         if (!zstdInitialized) {
           await zstd.init();
           zstdInitialized = true;
         }
-        const compressed = new Uint8Array(await blob.arrayBuffer());
-        const zstdStart = performance.now();
-        const data = zstd.decompress(compressed);
-        const zstdMs = performance.now() - zstdStart;
-        this.profile.zstdMs += zstdMs;
-        this.profile.zstdMaxMs = Math.max(this.profile.zstdMaxMs, zstdMs);
         try {
+          const compressed = await readTextureBytes(new Uint8Array(await r.arrayBuffer()), async (index) => {
+            const part = await fetch(`${url}.part${index}`, request);
+            if (!part.ok) throw new Error(`Split texture part ${index} failed with HTTP ${part.status}`);
+            return new Uint8Array(await part.arrayBuffer());
+          });
+          const zstdStart = performance.now();
+          const data = zstd.decompress(compressed);
+          const zstdMs = performance.now() - zstdStart;
+          this.profile.zstdMs += zstdMs;
+          this.profile.zstdMaxMs = Math.max(this.profile.zstdMaxMs, zstdMs);
           let texture0 = parseDDSDX10(data);
           if (texture0.format === Format.RGBA_BP_UNORM_BLOCK16 && !await this.bptcSupport) {
             const bc7Start = performance.now();
@@ -169,7 +175,7 @@ export class ImageRepository {
       } else {
         let image: ImageBitmap;
         try {
-          image = await createImageBitmap(blob);
+          image = await createImageBitmap(await r.blob());
         } catch (error) {
           log.warn(tag.texture, `Failed to load image: src=${src}`, error);
           return false;

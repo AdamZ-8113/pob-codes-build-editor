@@ -51,6 +51,10 @@ jobs:
       - run: npm run prepare
       - run: npm run test:native
       - run: npm run pack
+      - name: Check PoE2 performance patches against the beta and upstream Lua specs
+        env:
+          POB2_PERFORMANCE_BUSTED: "1"
+        run: node --test games/poe2/performance.test.mjs
       - name: Build and bind the canonical release candidate
         env:
           GITHUB_SHA: ${{ github.sha }}
@@ -140,7 +144,7 @@ jobs:
       # Native tests run once in native-and-browser. This lane needs only the
       # interpreter and payload to exercise the real browser integration.
       - run: node scripts/build/build-runtime.mjs
-      - run: npm run pack
+      - run: node scripts/build/pack.mjs
       - run: npx playwright install --with-deps chromium
       - name: Run development browser harnesses
         id: browser-harnesses
