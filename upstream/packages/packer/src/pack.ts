@@ -52,9 +52,14 @@ if (poe2) {
   const { applyPoe2Performance } = await import("../../../../games/poe2/performance.mjs");
   const { applyPoe2SourcePatch } = await import("../../../../games/poe2/apply-source-patch.mjs");
   const patch = new URL("../../../../games/poe2/browser-compat.patch", import.meta.url);
+  const sharingPatch = new URL("../../../../games/poe2/pobcodes-sharing.patch", import.meta.url);
+  const sharing = await applyPoe2SourcePatch(repoDir, sharingPatch, pin.pendingSharingPullRequest.patchSha256);
+  // The upstream regression spec runs in CI and is outside the runtime payload.
+  sharing.delete("spec/System/TestImportTab_spec.lua");
   for (const overlays of [
     await applyPoe2Performance(repoDir),
     await applyPoe2SourcePatch(repoDir, patch, pin.compatibilityPatchSha256),
+    sharing,
   ]) {
     for (const [path, content] of overlays) {
       if (poe2Overrides.has(path)) throw new Error(`PoB2 overlays overlap: ${path}`);

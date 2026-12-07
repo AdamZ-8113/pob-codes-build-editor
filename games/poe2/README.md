@@ -21,6 +21,11 @@ PoB2 desktop app. **Open Build** shares through the configured PoB Codes
 API and requires PoE2 uploads to be enabled there. The hosted character
 API and folder-import sidebar are PoE1 integrations.
 
+The native Import/Export tab also accepts `pob.codes/b/…` links and offers
+`pob.codes` as a sharing destination. The pinned
+[upstream PR #2641](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2641)
+provides both behaviors.
+
 ## Build and refresh
 
 The [browser compatibility patch](browser-compat.patch) translates the beta's
@@ -42,6 +47,10 @@ Repack, rebuild the native driver when its sources change, and exercise
 a PoE2 build from the selector and a link. Check its export in PoB2, both
 games' storage, switching, fullscreen and About. Build and verify the
 two-game release and run the headless release tests.
+
+Remove the temporary sharing patch and its pin once the selected beta contains
+PR #2641. Keep the check for importing a link with a query string and fragment
+by running the upstream ImportTab spec from the new beta.
 
 Both payloads and the single shell go through the [editor release process](../../docs/RELEASING.md).
 The existing static editor deployment owns the canonical URL and retains
