@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { fileSha256 } from "../../scripts/release/release-common.mjs";
 
 // Verify the exact documents and packages behind the shared shell's PoE2 option.
@@ -21,6 +22,7 @@ export async function poe2ReleaseIdentity(generationRoot, { verifyPackages = fal
   if (pin.game !== "poe2" || !/^[a-f0-9]{40}$/.test(pin.revision) ||
       manifest.sourceRevision !== pin.revision || provenance.sourceRevision !== pin.revision ||
       provenance.game !== "poe2" || provenance.sourceTree !== pin.tree ||
+      !isDeepStrictEqual(provenance.backports, pin.backports) ||
       provenance.licenseSha256 !== identity.licenseSha256 || pin.licenseSha256 !== identity.licenseSha256 ||
       provenance.manifestSha256 !== identity.manifestSha256 || !manifest.packages?.length) {
     throw new Error("PoE2 source, license or payload identity mismatch");

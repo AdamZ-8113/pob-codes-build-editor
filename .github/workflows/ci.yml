@@ -51,7 +51,7 @@ jobs:
       - run: npm run prepare
       - run: npm run test:native
       - run: npm run pack
-      - name: Check PoE2 overlays against the beta and upstream Lua specs
+      - name: Check PoE2 overlays against the assembled beta and upstream Lua specs
         env:
           POB2_PERFORMANCE_BUSTED: "1"
         run: node --test games/poe2/performance.test.mjs

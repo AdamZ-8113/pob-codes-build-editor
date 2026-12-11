@@ -9,7 +9,7 @@ with additional editing, rendering, and performance improvements.
 Choose **PoE 1** or **PoE 2** at the right of the header. A direct visit remembers the
 last game you selected. Opening an exported build selects its own game.
 Both use the same fullscreen editor, loading display and About dialog.
-PoE2 runs the [pinned community beta](games/poe2/README.md).
+PoE2 runs the [pinned community beta with reviewed upstream backports](games/poe2/README.md).
 
 ## What this fork improves in PoE1
 

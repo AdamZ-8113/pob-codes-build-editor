@@ -148,7 +148,7 @@ from a warm Windows run. Sharing large intermediate runtime archives is deferred
 ## Deployment boundary
 
 One candidate contains one shared shell and both games. Each immutable
-generation carries PoE1 under `payload/` and the pinned PoE2 beta under
+generation carries PoE1 under `payload/` and the pinned PoE2 beta with backports under
 `payload-poe2/`. The version 3 release record binds both payloads, the
 shared WASM binaries and the license files. The private operator must
 support that record before the first two-game release. Its independent

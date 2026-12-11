@@ -52,14 +52,9 @@ if (poe2) {
   const { applyPoe2Performance } = await import("../../../../games/poe2/performance.mjs");
   const { applyPoe2SourcePatch } = await import("../../../../games/poe2/apply-source-patch.mjs");
   const patch = new URL("../../../../games/poe2/browser-compat.patch", import.meta.url);
-  const sharingPatch = new URL("../../../../games/poe2/pobcodes-sharing.patch", import.meta.url);
-  const sharing = await applyPoe2SourcePatch(repoDir, sharingPatch, pin.pendingSharingPullRequest.patchSha256);
-  // The upstream regression spec runs in CI and is outside the runtime payload.
-  sharing.delete("spec/System/TestImportTab_spec.lua");
   for (const overlays of [
     await applyPoe2Performance(repoDir),
     await applyPoe2SourcePatch(repoDir, patch, pin.compatibilityPatchSha256),
-    sharing,
   ]) {
     for (const [path, content] of overlays) {
       if (poe2Overrides.has(path)) throw new Error(`PoB2 overlays overlap: ${path}`);
@@ -251,9 +246,8 @@ const manifest = (await Deno.readTextFile(`${repoDir}/manifest.xml`)).replace(
       throw new Error("PoB manifest Version is missing its version number");
     }
     if (poe2 && (number[1] ?? number[2]) !== pin.version) throw new Error("Unexpected PoB2 manifest version");
-    // Beta numbers include a commit suffix. Preserve that exact number while
-    // marking this as an installed beta, so saves use /app/user rather than
-    // the source ZIP filesystem selected by PoB's developer mode.
+    // Keep the upstream version and mark the payload as an installed beta.
+    // PoB then uses /app/user for saves and leaves developer mode disabled.
     const preserved = attributes.replace(/\s+(?:platform|branch)\s*=\s*(?:"[^"]*"|'[^']*')/g, "").trim();
     return `<Version ${preserved} platform="win32" branch="beta" />`;
   },
