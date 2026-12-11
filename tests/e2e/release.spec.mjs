@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { deflateSync, inflateSync } from "node:zlib";
 import { createReleaseDiagnostics } from "./release-diagnostics.mjs";
 import { watchWorkerStacks } from "./worker-stacks.mjs";
-import { checkPoe2Export, poe2SmokeCode } from "../../games/poe2/smoke-fixture.mjs";
+import { checkPoe2Export, poe2OneTreeCode, poe2PassiveScalingCode, poe2SmokeCode, poe2WarbandCode } from "../../games/poe2/smoke-fixture.mjs";
 
 const origin = "http://127.0.0.1:3011";
 const fixture = (await readFile(new URL("../../fixtures/guided import parity desktop 329.txt", import.meta.url), "utf8")).trim();
@@ -539,6 +539,51 @@ test("both games share the viewport and open the correct build across switches a
   await ready(fresh);
   expect(await fresh.evaluate(() => window.__DESKTOP_POB__.game)).toBe("poe1");
   await fresh.close();
+});
+
+test("PoE2 opens and exports a build with the 1.0 tree", async ({ page }) => {
+  await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort("blockedbyclient"));
+  await page.goto(basePath + "/#game=poe2");
+  await ready(page);
+  await page.evaluate(code => window.__DESKTOP_POB__.loadBuildFromCode(code), poe2OneTreeCode);
+  const exported = decode(await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode()));
+  expect(exported).toMatch(/<Spec\s[^>]*\btreeVersion="1_0"/);
+  expect(exported).toMatch(/<Build\s[^>]*\bclassName="Witch"/);
+});
+
+test("PoE2 retains the selected Master at Arms Warband on export and reopen", async ({ page }) => {
+  await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort("blockedbyclient"));
+  await page.goto(basePath + "/#game=poe2");
+  await ready(page);
+  await page.evaluate(code => window.__DESKTOP_POB__.loadBuildFromCode(code), poe2WarbandCode);
+  const check = code => {
+    const xml = decode(code);
+    const attributes = xml.match(/<Spec\s[^>]*\bnodes="([^"]+)"/)?.[1];
+    expect(attributes?.split(",")).toContain("52449");
+    expect(attributes?.split(",")).not.toContain("40578");
+    expect(xml).toMatch(/<VariantOverride\s(?=[^>]*\bnodeId="635")(?=[^>]*\beffectId="19007")/);
+  };
+  const exported = await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode());
+  check(exported);
+  await page.evaluate(code => window.__DESKTOP_POB__.loadBuildFromCode(code), exported);
+  check(await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode()));
+});
+
+test("PoE2 calculates capped 1.0 passive wording in the browser", async ({ page }) => {
+  await page.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort("blockedbyclient"));
+  await page.goto(basePath + "/#game=poe2");
+  await ready(page);
+  const speed = async (withScaling, dexterity) => {
+    await page.evaluate(code => window.__DESKTOP_POB__.loadBuildFromCode(code), poe2PassiveScalingCode(withScaling, dexterity));
+    const xml = decode(await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode()));
+    const value = Number(xml.match(/<PlayerStat\b(?=[^>]*\bstat="Speed")(?=[^>]*\bvalue="([^"]+)")/)?.[1]);
+    expect(value).toBeGreaterThan(0);
+    return value;
+  };
+  const baseline = await speed(false, 100);
+  expect(await speed(true, 100)).toBeCloseTo(baseline * 1.05, 3);
+  const cappedBaseline = await speed(false, 400);
+  expect(await speed(true, 400)).toBeCloseTo(cappedBaseline * 1.12, 3);
 });
 
 test("PoE1 and PoE2 render the same loading bar on desktop and phone", async ({ page }) => {

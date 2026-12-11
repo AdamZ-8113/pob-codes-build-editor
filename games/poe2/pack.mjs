@@ -51,35 +51,90 @@ async function publishImageAssets(pending, root, inventory) {
 }
 
 export function poe2SourcePath(pin) {
-  return join(runtimeDir, `source-poe2-${pin.revision.slice(0, 12)}-${pin.backports.devRevision.slice(0, 12)}`);
+  const revisions = pin.backports.pullRequests?.map(pr => pr.revision.slice(0, 12)).join("-") || pin.backports.devRevision.slice(0, 12);
+  // Long PR stacks otherwise exceed Windows' path limit in .git/objects/pack.
+  // Full commit and tree identities are still verified when opening the source.
+  const backport = revisions.length > 40
+    ? createHash("sha256").update(JSON.stringify(pin.backports)).digest("hex").slice(0, 20)
+    : revisions;
+  return join(runtimeDir, `source-poe2-${pin.revision.slice(0, 12)}-${backport}`);
+}
+
+export function validatePoe2Pin(pin) {
+  const { backports } = pin;
+  const pullRequests = backports?.pullRequests ?? [];
+  if (pin.schemaVersion !== 1 || pin.game !== "poe2" || pin.branch !== "beta" ||
+      pin.repository !== "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git" ||
+      ![pin.revision, pin.tree, backports?.base, backports?.devRevision, backports?.mergedTree]
+        .every(sha => /^[a-f0-9]{40}$/.test(sha)) ||
+      !Array.isArray(pullRequests) || pullRequests.some(pr => !Number.isSafeInteger(pr.number) || pr.number < 1 ||
+        !/^[a-f0-9]{40}$/.test(pr.revision) || !/^[a-f0-9]{40}$/.test(pr.mergedTree) ||
+        (pr.baseRevision !== undefined && !/^[a-f0-9]{40}$/.test(pr.baseRevision)) ||
+        (pr.commits !== undefined && (!Array.isArray(pr.commits) || !pr.commits.length ||
+          pr.commits.some(sha => !/^[a-f0-9]{40}$/.test(sha)) ||
+          new Set(pr.commits).size !== pr.commits.length || pr.commits.at(-1) !== pr.revision))) ||
+      new Set(pullRequests.map(pr => pr.number)).size !== pullRequests.length ||
+      (pullRequests.length && pullRequests.at(-1).mergedTree !== backports.mergedTree)) {
+    throw new Error("Invalid PoB2 beta or backport source pin");
+  }
+  return pullRequests;
+}
+
+// Each multi-commit pull request records its complete linear history. Verify
+// every parent, rather than accepting an arbitrary descendant of the base.
+export function validatePoe2BackportHistory(source, stage, devRevision) {
+  let parent = stage.baseRevision ?? devRevision;
+  if (parent !== devRevision && !succeeds("git", ["merge-base", "--is-ancestor", parent, devRevision], source)) {
+    throw new Error("PoB2 pull request base is not an ancestor of the pinned dev revision");
+  }
+  for (const revision of stage.commits ?? [stage.revision]) {
+    if (run("git", ["show", "-s", "--format=%P", revision], source) !== parent) {
+      throw new Error("PoB2 pull request history differs from the reviewed commit chain");
+    }
+    parent = revision;
+  }
 }
 
 export async function packPoe2() {
   const pinBytes = await readFile(new URL("./source-pin.json", import.meta.url));
   const pin = JSON.parse(pinBytes);
+  const pullRequests = validatePoe2Pin(pin);
   const { backports } = pin;
-  if (pin.schemaVersion !== 1 || pin.game !== "poe2" || pin.branch !== "beta" ||
-      pin.repository !== "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git" ||
-      ![pin.revision, pin.tree, backports?.base, backports?.devRevision, backports?.mergedTree]
-        .every(sha => /^[a-f0-9]{40}$/.test(sha))) {
-    throw new Error("Invalid PoB2 beta or backport source pin");
-  }
+  const stages = pullRequests.length ? pullRequests : [{ revision: backports.devRevision, mergedTree: backports.mergedTree }];
   const source = poe2SourcePath(pin);
   await mkdir(source, { recursive: true });
   if (!(await exists(join(source, ".git")))) run("git", ["init", source]);
   if (!succeeds("git", ["rev-parse", "--verify", "HEAD"], source)) {
-    run("git", ["fetch", "--depth=1", "--no-tags", pin.repository, pin.revision, backports.base, backports.devRevision], source);
-    const tree = run("git", ["merge-tree", "--write-tree", "--no-messages",
-      `--merge-base=${backports.base}`, pin.revision, backports.devRevision], source);
-    if (tree !== backports.mergedTree) throw new Error("PoB2 backport merge differs from the reviewed tree");
-    // Use a local merge commit so Git can verify the checkout on subsequent runs.
-    const commit = run("git", ["-c", "user.name=Browser PoB", "-c", "user.email=browser-pob@localhost",
-      "commit-tree", tree, "-p", pin.revision, "-p", backports.devRevision, "-m", "Assemble PoB2 beta with reviewed backports"], source);
+    // A backport based on an older upstream revision needs enough dev history
+    // to prove its base is an ancestor. Missing history fails closed below.
+    const depth = pullRequests.some(pr => pr.baseRevision && pr.baseRevision !== backports.devRevision) ? 128 : 2;
+    run("git", ["fetch", `--depth=${depth}`, "--no-tags", pin.repository, pin.revision, backports.base, backports.devRevision,
+      ...pullRequests.flatMap(pr => [...(pr.baseRevision ? [pr.baseRevision] : []), ...(pr.commits ?? [pr.revision])])], source);
+    let commit = pin.revision;
+    for (const [index, stage] of stages.entries()) {
+      if (pullRequests.length) validatePoe2BackportHistory(source, stage, backports.devRevision);
+      const tree = run("git", ["merge-tree", "--write-tree", "--no-messages",
+        `--merge-base=${stage.baseRevision ?? (index === 0 ? backports.base : backports.devRevision)}`, commit, stage.revision], source);
+      if (tree !== stage.mergedTree) throw new Error("PoB2 backport merge differs from the reviewed tree");
+      // Preserve every reviewed stage as a parent of the local synthetic merge chain.
+      commit = run("git", ["-c", "user.name=Browser PoB", "-c", "user.email=browser-pob@localhost",
+        "commit-tree", tree, "-p", commit, "-p", stage.revision, "-m", "Assemble PoB2 beta with reviewed backports"], source);
+    }
     run("git", ["checkout", "--detach", commit], source);
+  }
+  let chain = run("git", ["rev-parse", "HEAD"], source);
+  for (const stage of [...stages].reverse()) {
+    const parents = run("git", ["show", "-s", "--format=%P", chain], source).split(" ");
+    if (parents.length !== 2 || parents[1] !== stage.revision ||
+        run("git", ["rev-parse", `${chain}^{tree}`], source) !== stage.mergedTree) {
+      throw new Error("Local PoB2 source does not match the reviewed backport chain");
+    }
+    if (pullRequests.length) validatePoe2BackportHistory(source, stage, backports.devRevision);
+    chain = parents[0];
   }
   if (run("git", ["rev-parse", `${pin.revision}^{tree}`], source) !== pin.tree ||
       run("git", ["rev-parse", "HEAD^{tree}"], source) !== backports.mergedTree ||
-      run("git", ["show", "-s", "--format=%P", "HEAD"], source) !== `${pin.revision} ${backports.devRevision}` ||
+      chain !== pin.revision ||
       run("git", ["rev-parse", "HEAD:manifest.xml"], source) !== run("git", ["rev-parse", `${pin.revision}:manifest.xml`], source) ||
       run("git", ["status", "--porcelain", "--untracked-files=all", "--ignored"], source)) {
     throw new Error(`Local PoB2 source does not match the pinned beta and backports. Preserve any edits and move ${source} aside.`);
@@ -112,7 +167,7 @@ export async function packPoe2() {
   const inventoryFile = join(destination, "image-assets.next.json");
   const provenance = await readProvenance(destination);
   if (!(await payloadMatches(destination, inputSha256, provenance)) || !(await imageAssetsMatch(root, provenance?.imageAssets))) {
-    console.log(`Packing PoB2 ${pin.version} beta ${pin.revision} with backports through ${backports.devRevision}`);
+    console.log(`Packing PoB2 ${pin.version} beta ${pin.revision} with ${pullRequests.length} reviewed pull requests`);
     await mkdir(destination, { recursive: true });
     const removeDirectoryOptions = { recursive: true, force: true, maxRetries: 5 };
     await rm(pending, removeDirectoryOptions);

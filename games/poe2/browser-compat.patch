@@ -2,7 +2,16 @@ diff --git a/src/Classes/GemTooltip.lua b/src/Classes/GemTooltip.lua
 index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830beb04f1e 100644
 --- a/src/Classes/GemTooltip.lua
 +++ b/src/Classes/GemTooltip.lua
-@@ -102,7 +102,7 @@ local function addGrantedEffectInfo(tooltip, build, gemInstance, grantedEffect,
+@@ -93,25 +93,25 @@ local function addGrantedEffectInfo(tooltip, build, gemInstance, grantedEffect,
+ 			tooltip:AddLine(fontSizeBig, colorCodes.MAGIC .. "   " .. corruptLevel .. " Level from Corruption", "FONTIN SC")
+ 		end
+ 		if totalGlobalLevels > 0 then
+ 			tooltip:AddLine(fontSizeBig, colorCodes.MAGIC .. "   +" .. totalGlobalLevels .. " Levels from Global Modifiers", "FONTIN SC")
+ 			if totalLevel - gemInstance.level - corruptLevel - totalGlobalLevels > 0 then
+ 				tooltip:AddLine(fontSizeBig, colorCodes.MAGIC .. "   +" .. totalLevel - gemInstance.level - corruptLevel - totalGlobalLevels .. " Levels from Supports", "FONTIN SC")
+ 			end
+ 		elseif totalLevel - gemInstance.level - corruptLevel > 0 then
+ 			tooltip:AddLine(fontSizeBig, colorCodes.MAGIC .. "   +" .. totalLevel - gemInstance.level - corruptLevel .. " Levels from Supports", "FONTIN SC")
  		end
  	end
  	-- gem quality by type
@@ -11,11 +20,29 @@ index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830
  	if not levelRange and addReq and displayInstance.quality > 0 and not isSupport then
  		local totalGlobalQuality = 0
  		if displayInstance.gemPropertyInfo then
+ 			for i, prop in ipairs(displayInstance.gemPropertyInfo) do
+ 				if prop.value and prop.value.key == "quality" and prop.value.value then
+ 					totalGlobalQuality = totalGlobalQuality + prop.value.value
+ 				end
+ 			end
+ 		end
+ 		totalGlobalQuality = math.floor(totalGlobalQuality)
+ 		local gemQuality = gemInstance.quality
+ 		if gemQuality > 0
 diff --git a/src/Classes/Item.lua b/src/Classes/Item.lua
 index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb05b912910 100644
 --- a/src/Classes/Item.lua
 +++ b/src/Classes/Item.lua
-@@ -749,7 +749,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -740,42 +740,43 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 				fullModName, modTags = line:match("^{ (.-) %- (.-) }$")
+ 			end
+ 			if not fullModName then
+ 				fullModName = line:match("^{ (.-) }$")
+ 			end
+ 			local modName = fullModName:match("^.*Modifier \"(.*)\"")
+ 			if modName and modName ~= "" and self.affixes then
+ 				self.pendingAffixList = { }
+ 				local backupAffixList = { }
  				for modId, modData in pairs(self.affixes) do
  					-- these can produce false positives, and only ever exist on the monk glove base
  					if modId:match("^HandWraps") and not self.name:match("Fists of Stone") then
@@ -24,7 +51,17 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  					end
  					if modData.affix == modName then
  						if self:GetModSpawnWeight(modData) > 0 then
-@@ -767,6 +767,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 							if modData.type == "Prefix" then
+ 								t_insert(self.pendingAffixList, { modId = modId, table = self.prefixes })
+ 							elseif modData.type == "Suffix" then
+ 								t_insert(self.pendingAffixList, { modId = modId, table = self.suffixes })
+ 							end
+ 						else
+ 							-- Conqueror mods can't natively spawn on items, so we'll use those if we don't find a match otherwise
+ 							if modData.type == "Prefix" then
+ 								t_insert(backupAffixList, { modId = modId, table = self.prefixes })
+ 							elseif modData.type == "Suffix" then
+ 								t_insert(backupAffixList, { modId = modId, table = self.suffixes })
  							end
  						end
  					end
@@ -32,7 +69,25 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  				end
  				if #self.pendingAffixList == 0 and #backupAffixList > 0 then
  					self.pendingAffixList = backupAffixList
-@@ -1464,7 +1465,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 				end
+ 				if #self.pendingAffixList == 0 then
+ 					-- Could be a veiled, temple, or other custom mod, so just keep it around
+ 					linePrefix = "{custom}"
+ 				end
+ 			elseif fullModName:match("(.*)Enhancement.*") then
+ 				linePostfix = " (enchant)"
+ 			end
+ 			local possibleLineFlags = fullModName:gsub("Vaal Unique", "Mutated"):match("(.*)Modifier.*")
+@@ -1455,25 +1456,25 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 				local disabledRuneLines = { }
+ 				for _, modLine in ipairs(self.runeModLines) do
+ 					if modLine.disabled then
+ 						local strippedModLine = getRuneLineParts(modLine.line)
+ 						disabledRuneLines[strippedModLine] = (disabledRuneLines[strippedModLine] or 0) + 1
+ 					end
+ 				end
+ 				self:UpdateRunes()
+ 				for _, modLine in ipairs(self.runeModLines) do
  					local strippedModLine = getRuneLineParts(modLine.line)
  					if (disabledRuneLines[strippedModLine] or 0) > 0 then
  						modLine.disabled = true
@@ -41,7 +96,25 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  					end
  				end
  			end
-@@ -1696,7 +1697,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 
+ 			local function compareRuneValueSets(a, b)
+ 				for i = 1, math.max(#a, #b) do
+ 					local aVal = a[i] or 0
+ 					local bVal = b[i] or 0
+ 					if aVal ~= bVal then
+ 						return aVal > bVal
+ 					end
+ 				end
+@@ -1687,37 +1688,37 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 			modLine.order = uniqueModStatOrder.exact[exactLine]
+ 				or uniqueModStatOrder.normalised[normaliseModLine(modLine.line)]
+ 		end
+ 	end
+ 	if self.advancedCopy and #self.explicitModLines > 1 then
+ 		sortCraftedModLines(self.explicitModLines)
+ 	end
+ 	if self.advancedCopy or self.crafted then
+ 		-- apply mod magnitude boost to matching mods
  		if #self.modMagnitudeMods > 0 then
  			for _, modMagnitudeMod in ipairs(self.modMagnitudeMods) do
  				if self:UsesVersionedOrGroupedVariants() and not self:CheckModLineVariant(modMagnitudeMod.sourceLine) then
@@ -50,7 +123,11 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  				end
  				local modLists
  				if modMagnitudeMod.modType then
-@@ -1708,7 +1709,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 					modLists = { self[modMagnitudeMod.modType .. "ModLines"] }
+ 				else
+ 					modLists = { self.implicitModLines, self.explicitModLines, self.enchantModLines }
+ 				end
+ 				for _, mods in ipairs(modLists) do
  					for _, mod in ipairs(mods or {}) do
  						-- avoid scaling variant lines which are not active
  						if self:GetModLineVariantCount(mod) == 0 or mod.unscalable then
@@ -59,7 +136,25 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  						end
  						-- Modifiers that grant skills are not affected by modifier magnitude.
  						local grantsSkill = false
-@@ -1758,8 +1759,10 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 						for _, parsedMod in ipairs(mod.modList) do
+ 							if parsedMod.name == "ExtraSkill" then
+ 								grantsSkill = true
+ 								break
+ 							end
+ 						end
+ 						if mod.extra and not grantsSkill then
+ 							local line = mod.line:lower()
+ 							grantsSkill = line:match("^grants skill:")
+@@ -1749,26 +1750,28 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+ 								mod.valueScalar = (mod.valueScalar or 1) + (modMagnitudeMod.quality / 100)
+ 							end
+ 						end
+ 						if mod.valueScalar and mod.valueScalar ~= 1 then
+ 							local rangedLine = itemLib.applyRange(mod.line, mod.range or 1, mod.valueScalar, 1)
+ 							local modList, extra = modLib.parseMod(rangedLine)
+ 							if modList then
+ 								mod.displayValueScalar = 1
+ 								mod.modList = modList
  								mod.extra = extra
  							end
  						end
@@ -70,7 +165,25 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  			end
  		end
  	end
-@@ -1918,7 +1921,7 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
+ 
+ 	for _, runeName in ipairs(self.runes) do
+ 		local runeData = data.itemMods.Runes[runeName]
+ 		if runeData then
+ 			for _, slotData in pairs(runeData) do
+ 				self.requirements.runeLevel = m_max(self.requirements.runeLevel, slotData.levelReq)
+ 			end
+ 		end
+ 	end
+@@ -1909,25 +1912,25 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
+ 	-- Score candidates for matching implicits, levels, and attributes, keeping all that tie for the best score
+ 	local bestBases, bestScore = { }
+ 	for _, base in ipairs(self.baseCandidates) do
+ 		local score = 0
+ 		for _, line in ipairs(base.implicitLines) do
+ 			score += implicitKeys[implicitMatchKey(line)] and 1 or -1
+ 		end
+ 		if reportedLevel then
+ 			local baseLevel = base.req.level or 1
  			if baseLevel == reportedLevel then
  				score += 1
  			elseif baseLevel > reportedLevel then
@@ -79,7 +192,25 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  			end
  		end
  		for attribute, value in pairs(reportedAttributeReq) do
-@@ -2139,8 +2142,8 @@ function ItemClass:BuildRaw()
+ 			score += value == (base.req[attribute] or 0) and 1 or -1
+ 		end
+ 		if not bestScore or score > bestScore then
+ 			bestBases, bestScore = { base }, score
+ 		elseif score == bestScore then
+ 			t_insert(bestBases, base)
+ 		end
+ 	end
+ 	if #bestBases == 1 or not bestBases[1].weapon or not next(reportedWeaponStats) then
+@@ -2130,26 +2133,26 @@ function ItemClass:BuildRaw()
+ 		for _, versionName in ipairs(self.versionList) do
+ 			t_insert(rawLines, "Version: " .. versionName)
+ 		end
+ 		if self.selectedVersion then
+ 			t_insert(rawLines, "Selected Version: " .. self.selectedVersion)
+ 		end
+ 	end
+ 	if self.baseList then
+ 		for _, baseName in ipairs(self.baseList) do
  			t_insert(rawLines, "Base Variant: " .. baseName)
  		end
  		for index = 1, #self.baseList do
@@ -90,11 +221,29 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  				t_insert(rawLines, "Base Type Id: " .. index .. "=" .. baseTypeId)
  			end
  		end
+ 		if self.selectedBase then
+ 			t_insert(rawLines, "Selected Base Variant: " .. self.selectedBase)
+ 		end
+ 	end
+ 	if self.variantList then
+ 		for _, variantName in ipairs(self.variantList) do
+ 			t_insert(rawLines, "Variant: " .. variantName)
+ 		end
+ 		if self:HasIndependentVariants() then
 diff --git a/src/Classes/Tooltip.lua b/src/Classes/Tooltip.lua
 index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689d5bdcfbe 100644
 --- a/src/Classes/Tooltip.lua
 +++ b/src/Classes/Tooltip.lua
-@@ -234,7 +234,7 @@ function TooltipClass:AddBuildPlannerNote(size, text, prefix)
+@@ -225,25 +225,25 @@ function TooltipClass:AddBuildPlannerNote(size, text, prefix)
+ 				if r and tonumber(r) <= 255 and tonumber(g) <= 255 and tonumber(b) <= 255 then
+ 					newColour = s_format("^x%02X%02X%02X", tonumber(r), tonumber(g), tonumber(b))
+ 				end
+ 			end
+ 			local isMarkup = newColour or tag == "r" or tag == "b" or tag == "i" or tag == "u" or tag == "s" or tag == "m" or tag == "l"
+ 			local openBrace = tagEnd and tagEnd + 1
+ 			local validMarkup = isMarkup and text:sub(openBrace, openBrace) == "{"
+ 			local closeBrace, depth = openBrace, 0
+ 			if validMarkup then
  				depth, closeBrace = 1, openBrace + 1
  				while closeBrace <= finish and depth > 0 do
  					local char = text:sub(closeBrace, closeBrace)
@@ -103,11 +252,29 @@ index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689
  					closeBrace += 1
  				end
  			end
+ 			if validMarkup and depth == 0 then
+ 				local coversLineStart = tagStart == start and startsLine or text:sub(tagStart - 1, tagStart - 1) == "\n"
+ 				local coversLineEnd = closeBrace - 1 == finish and endsLine or text:sub(closeBrace, closeBrace) == "\n"
+ 				if not newColour and coversLineStart and coversLineEnd then
+ 					local font, lineSize
+ 					if tag == "b" then font = "VAR BOLD" elseif tag == "i" then font = "FONTIN SC ITALIC" elseif tag == "r" then font = false end
+ 					if tag == "s" then lineSize = m_floor(size * 0.75 + 0.5) elseif tag == "m" then lineSize = size elseif tag == "l" then lineSize = m_floor(size * 1.25 + 0.5) end
+ 					if font ~= nil or lineSize then
+ 						local line = 1
 diff --git a/src/Modules/BuildExportPoE2.lua b/src/Modules/BuildExportPoE2.lua
 index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee399d36ae 100644
 --- a/src/Modules/BuildExportPoE2.lua
 +++ b/src/Modules/BuildExportPoE2.lua
-@@ -144,16 +144,16 @@ local function buildSkills(skillSet)
+@@ -135,53 +135,54 @@ local function buildSkills(skillSet)
+ 	if not skillSet or not skillSet.socketGroupList then return out end
+ 	for _, group in ipairs(skillSet.socketGroupList) do
+ 		if group.enabled ~= false and group.gemList and #group.gemList > 0 then
+ 			local activeIdx = tonumber(group.mainActiveSkill) or 1
+ 			local activeGem
+ 			if group.displaySkillList then
+ 				local activeSkill = group.displaySkillList[activeIdx]
+ 				activeGem = activeSkill and activeSkill.activeEffect.srcInstance
+ 			else
  				-- inactive skill sets don't have a display skill list so we need to make one
  				activeGem = activeSkillGems(group)[activeIdx]
  			end
@@ -128,7 +295,19 @@ index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee
  						if supId then
  							local supText = gemAdditionalText(gem, true)
  							if supText then
-@@ -173,6 +173,7 @@ local function buildSkills(skillSet)
+ 								t_insert(supports, { id = supId, additional_text = supText })
+ 							else
+ 								-- Bare-string shorthand when there's nothing else to attach.
+ 								t_insert(supports, supId)
+ 							end
+ 						else
+ 							ConPrintf("[PoE2Export] skipping support gem with no id in group '%s'", tostring(group.label or "?"))
+ 						end
+ 					end
+ 				end
+ 				if #supports > 0 then entry.support_skills = supports end
+ 				t_insert(out, entry)
+ 			else
  				ConPrintf("[PoE2Export] skipping active gem with no id in group '%s'", tostring(group.label or "?"))
  			end
  		end
@@ -136,7 +315,25 @@ index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee
  	end
  	return out
  end
-@@ -272,9 +273,9 @@ function M.GetLoadouts(build)
+ 
+ -- additional_text uses PoE2's Custom Text markup (see
+ -- https://www.pathofexile.com/developer/docs/game#buildplanner):
+ --   <bold>{ text }    <italic>{ text }    <red>{ text }    <rgb(R,G,B)>{ text }
+ -- The format uses { } as delimiters, so any stray braces in mod text must be
+ -- stripped to avoid breaking the parser.
+ local function stripBraces(s)
+ 	if not s then return "" end
+ 	return (s:gsub("[{}]", ""))
+@@ -263,27 +264,27 @@ end
+ 
+ function M.GetLoadouts(build)
+ 	local out = {}
+ 	if not (build.treeTab and build.skillsTab and build.itemsTab) then return out end
+ 	build:SyncLoadouts(true)
+ 	for _, displayName in ipairs(build.controls.buildLoadouts.list) do
+ 		if not displayName:find("^%^7%^7") then
+ 			local loadout = build:GetLoadoutByName(displayName)
+ 			local plainName = displayName:gsub(" {.-}$", "")
  			t_insert(out, {
  				name = plainName,
  				fileName = displayName,
@@ -149,11 +346,29 @@ index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee
  			})
  		end
  	end
+ 	return out
+ end
+ 
+ --- Build the in-memory table that will be JSON-encoded as the .build file.
+ --- Exposed for testing.
+ function M.BuildTable(build, metadata, selection)
+ 	metadata = metadata or {}
+ 	local spec, skillSet, itemSet = M.ResolveSelection(build, selection)
+ 	local root = {
 diff --git a/src/Modules/CalcOffence.lua b/src/Modules/CalcOffence.lua
-index ddb7b161e9eb5050e0885afee236328a273e9322..96494798e865439c5d529ea614c9b1d0f4c81c2c 100644
+index 0b75559fbb0282b45182f5ee4f9e3f217dfaecb5..7d4a4b08687c674c9ee4d5dabe11d86498c9106f 100644
 --- a/src/Modules/CalcOffence.lua
 +++ b/src/Modules/CalcOffence.lua
-@@ -5522,7 +5522,7 @@ function calcs.offence(env, actor, activeSkill)
+@@ -5527,25 +5527,25 @@ function calcs.offence(env, actor, activeSkill)
+ 							t_insert(breakdownDPS, s_format("= %.1f", baseVal))
+ 						end
+ 					end
+ 					if sourceMult > 1 then
+ 						t_insert(breakdownDPS, s_format("x %.2f ^8(inflicting as though dealing more damage)", sourceMult))
+ 						t_insert(breakdownDPS, s_format("= %.1f", baseVal * sourceMult))
+ 					end
+ 				end
+ 			end
  			return baseVal
  		end
  
@@ -162,11 +377,29 @@ index ddb7b161e9eb5050e0885afee236328a273e9322..96494798e865439c5d529ea614c9b1d0
  		---Calculate global / breakdown values for a damaging ailment
  		---@param ailment string
  		---@param ailmentDamageType table
+ 		---@param defaultDamageTypes table
+ 		local function calcDamagingAilmentOutputs(ailment, ailmentDamageType, defaultDamageTypes)
+ 
+ 			if not canDeal[ailmentDamageType] then
+ 				return
+ 			end
+ 
+ 			if (output[ailment .. "ChanceOnHit"] + output[ailment .. "ChanceOnCrit"] + (output[ailmentDamageType .. ailment .. "Chance"] or 0)) <= 0 then
+ 				return
 diff --git a/src/Modules/ModParser.lua b/src/Modules/ModParser.lua
-index 21ac64e5f114b4df25027ec50c11dcc9051fd581..1def47b788529f042a7d3a82cf0d8a9f2779c030 100644
+index 564b2d12eb2011ebca0083edbb2ceb8d0e315787..86cbecae605e4af85ef3733b8f397aa3bf21ee69 100644
 --- a/src/Modules/ModParser.lua
 +++ b/src/Modules/ModParser.lua
-@@ -6135,7 +6135,7 @@ local specialModList = {
+@@ -6166,25 +6166,25 @@ local specialModList = {
+ 	["focus has (%d+)%% increased cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", num, { type = "Condition", var = "Focused" }) } end,
+ 	["focus has (%d+)%% reduced cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", -num, { type = "Condition", var = "Focused" }) } end,
+ 	["(%d+)%% more frozen legion and general's cry cooldown recovery rate"] = function(num) return { mod("CooldownRecovery", "MORE", num, { type = "SkillName", skillNameList = { "Frozen Legion", "General's Cry" }, includeTransfigured = true }) } end,
+ 	["flamethrower, seismic and lightning spire trap have (%d+)%% increased cooldown recovery rate"] = function(num) return { mod("CooldownRecovery", "INC", num, { type = "SkillName", skillNameList = { "Flamethrower Trap", "Seismic Trap", "Lightning Spire Trap" }, includeTransfigured = true }) } end,
+ 	["flamethrower, seismic and lightning spire trap have %-(%d+) cooldown uses?"] = function(num) return { mod("AdditionalCooldownUses", "BASE", -num, { type = "SkillName", skillNameList = { "Flamethrower Trap", "Seismic Trap",  "Lightning Spire Trap" }, includeTransfigured = true }) } end,
+ 	["skills have %+(%d+) to limit"] = function(num) return { mod("AdditionalCooldownUses", "BASE", num) } end,
+ 	["(%a+) skills have %+(%d+) to limit"] = function(_, skillTypeMaybe, num)
+ 		local skillTypeMap = {
+ 			storm = "Storm",
  			fissure = "CreatesFissure",
  			orb = "Orb",
  		}
@@ -175,3 +408,12 @@ index 21ac64e5f114b4df25027ec50c11dcc9051fd581..1def47b788529f042a7d3a82cf0d8a9f
  		if skillType then
  			return { mod("AdditionalCooldownUses", "BASE", num, { type = "SkillType", skillType = skillType }) }
  		else return nil end
+ 	end,
+ 	["flameblast starts with (%d+) additional stages"] = function(num) return { mod("Multiplier:FlameblastMinimumStage", "BASE", num, 0, 0, { type = "GlobalEffect", effectType = "Buff", unscalable = true }) } end,
+ 	["incinerate starts with (%d+) additional stages"] = function(num) return { mod("Multiplier:IncinerateMinimumStage", "BASE", num, 0, 0, { type = "GlobalEffect", effectType = "Buff", unscalable = true }) } end,
+ 	["%+([%d%.]+) seconds to flameblast and incinerate cooldown"] = function(num) return {
+ 		mod("ExtraSkillMod", "LIST", { mod = mod("SkillData", "LIST", { key = "cooldown", value = 0 }) }, { type = "SkillName", skillNameList = { "Incinerate", "Flameblast"}, includeTransfigured = true }),
+ 		mod("CooldownRecovery", "BASE", num, { type = "SkillName", skillNameList = { "Incinerate", "Flameblast" }, includeTransfigured = true }) } end,
+ 	["(%d+)%% chance to deal double damage with attacks if attack time is longer than 1 second"] = function(num) return {
+ 		mod("DoubleDamageChance", "BASE", num, 0, 0, { type = "Condition", var = "OneSecondAttackTime" })
+ 	} end,

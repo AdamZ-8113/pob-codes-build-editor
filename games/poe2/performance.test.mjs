@@ -17,7 +17,6 @@ const expectedPaths = [
   "src/Classes/ItemDBControl.lua",
   "src/Classes/ItemsTab.lua",
   "src/Classes/PassiveTreeView.lua",
-  "src/Modules/Data.lua",
 ];
 
 test("PoE2 performance overlay checks every pinned source and leaves the checkout untouched", async t => {
@@ -39,20 +38,20 @@ test("PoE2 performance overlay checks every pinned source and leaves the checkou
     const specPath = fileURLToPath(new URL("./performance.spec.lua", import.meta.url));
     const powerReportSpec = "spec/System/TestPowerReport_spec.lua";
     const upstreamSpec = await readFile(join(checkout, powerReportSpec), "utf8");
-    // The upstream fixture predates the radius-jewel-aware power cache key.
-    const patchedSpec = upstreamSpec.replace("mainEnv = { grantedPassives = { } },",
-      "mainEnv = { grantedPassives = { }, radiusJewelList = { } },");
-    assert.notEqual(patchedSpec, upstreamSpec);
+    // Upstream now supplies the radius-jewel-aware power cache fixture.
+    assert.match(upstreamSpec, /mainEnv = \{ grantedPassives = \{ \}, radiusJewelList = \{ \} \}/);
     const patchedSpecPath = join(stage, powerReportSpec);
     await mkdir(dirname(patchedSpecPath), { recursive: true });
-    await writeFile(patchedSpecPath, patchedSpec);
+    await writeFile(patchedSpecPath, upstreamSpec);
     const mounts = [...expectedPaths, powerReportSpec].flatMap(path => ["-v", join(stage, path) + ":/pob/" + path + ":ro"]);
     const result = spawnSync("docker", [
       "run", "--rm", "--network", "none", "-v", checkout + ":/pob:ro", ...mounts,
       "-v", specPath + ":/evidence/performance_spec.lua:ro", "--workdir", "/pob",
       "ghcr.io/pathofbuildingcommunity/pathofbuilding-tests:latest",
       "busted", "--lua=luajit", "../spec/System/TestPowerReport_spec.lua",
-      "../spec/System/TestItemDBControl_spec.lua", "../spec/System/TestImportTab_spec.lua", "/evidence/performance_spec.lua",
+      "../spec/System/TestItemDBControl_spec.lua", "../spec/System/TestImportTab_spec.lua",
+      "../spec/System/TestTreeTab_spec.lua", "../spec/System/TestPassiveScaling_spec.lua",
+      "../spec/System/TestPassiveWording_spec.lua", "/evidence/performance_spec.lua",
     ], { encoding: "utf8" });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, result.stdout + result.stderr);

@@ -3,15 +3,32 @@
   "game": "poe2",
   "repository": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git",
   "branch": "beta",
-  "revision": "631eb78827749d94428c25d14b1b321478dac5c8",
-  "tree": "7ac5c637ba7cc15deb626271dde99e6290eec621",
-  "publishedAt": "2026-12-08T15:47:24Z",
-  "version": "0.24.0",
+  "revision": "bdce84afd83e0f3d88dfa2f64c3bc3fca13c0c90",
+  "tree": "7a69a62232291b1a8039366d8355b829cfb31a17",
+  "publishedAt": "2026-12-11T09:48:18Z",
+  "version": "0.25.0-9a094f808",
   "licenseSha256": "b61f62cf2b8e301ef2a4a3c5f7de9460fea53327edf9f260b7c746502fc6bf97",
-  "compatibilityPatchSha256": "66144ccc033014b833b048b7a9b59a7d23a1a61fbcc4a9013e7c59901941fa5d",
+  "compatibilityPatchSha256": "c443b88220ff45a7f9a9f683f06ede6c6e3f55b0784cd24cce8d63ed2a4d09aa",
   "backports": {
-    "base": "21ac9e2b0a6bef4c2ff5bf0124a442c000b80bcc",
-    "devRevision": "8909711e5eb8ff5fd212d4787eb84cf1f380eb1c",
-    "mergedTree": "f40dcf06dbce30522b5aeddee4bd3c8ced8346f9"
+    "base": "9a094f80853e72e5ca4a71530363dd5ea478dcb0",
+    "devRevision": "9a094f80853e72e5ca4a71530363dd5ea478dcb0",
+    "pullRequests": [
+      {
+        "number": 2715,
+        "revision": "2357d6df1239cf925474046759925bb1e70c2628",
+        "mergedTree": "92dd656a147f9f050f99b641d0e977abf98c80de"
+      },
+      {
+        "number": 2709,
+        "revision": "257df05a6ca359274732adcb030d9f1ed26d5c69",
+        "mergedTree": "31faaa8f3c02e392731e8f0160b3308ec6cc2bf2"
+      },
+      {
+        "number": 2710,
+        "revision": "7cef75ff7a2387bbcd5b7b4885cc59ff7d2c1e57",
+        "mergedTree": "4e4545b73e4ea666eea3b12d423d19047e457197"
+      }
+    ],
+    "mergedTree": "4e4545b73e4ea666eea3b12d423d19047e457197"
   }
 }

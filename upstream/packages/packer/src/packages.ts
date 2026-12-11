@@ -8,6 +8,7 @@ export function sourceKind(path: string): "image" | "data" | "excluded" {
   packageForPath(path);
   if (/\.(png|jpg|dds\.zst)$/.test(path)) return "image";
   if (/^TreeData\/[^/]+\/(ascendancy|bloodline)-\d+\.webp$/.test(path)) return "image";
+  if (/^TreeData\/1_0\/(background(?:-(?:druid|duelist|huntress|mercenary|monk|ranger|shadow|sorceress|warrior|witch))?|frame|group-background|mastery-effect-active|skills)\.webp$/.test(path)) return "image";
   if (/\.(lua|zip|part\d+|jsonc?)$/.test(path)) return "data";
   // These original-packer exclusions are migration limitations, not new filters.
   if (/^Assets\/ascendants\/[^/]+\.jpeg$/.test(path)) return "excluded";

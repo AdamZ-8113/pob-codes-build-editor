@@ -93,6 +93,9 @@ Deno.test("source policy rejects unknown files rather than silently dropping the
   assertEquals(sourceKind("Assets/ascendants/witch.jpeg"), "excluded");
   assertEquals(sourceKind("TreeData/3_29/ascendancy-3.webp"), "image");
   assertEquals(sourceKind("TreeData/3_29/bloodline-3.webp"), "image");
+  assertEquals(sourceKind("TreeData/1_0/background-shadow.webp"), "image");
+  assertEquals(sourceKind("TreeData/1_0/skills.webp"), "image");
+  assertThrows(() => sourceKind("TreeData/1_0/unknown.webp"));
   assertThrows(() => sourceKind("Data/new.format"));
   assertThrows(() => sourceKind("ExportFuture/new.lua"));
   assertThrows(() => sourceKind("TreeData/3_29_future/ascendancy-3.webp"));

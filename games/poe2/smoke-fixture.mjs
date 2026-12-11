@@ -14,6 +14,35 @@ Implicits: 0
 </PathOfBuilding2>`;
 
 export const poe2SmokeCode = deflateSync(Buffer.from(xml)).toString("base64url");
+// The 1.0 tree still uses 54447 as the Witch starting node.
+export const poe2OneTreeCode = deflateSync(Buffer.from(
+  xml.replace('treeVersion="0_5"', 'treeVersion="1_0"').replace('nodes="54447,4739"', 'nodes="54447"'),
+)).toString("base64url");
+
+// Public 1.0 Master at Arms tree based on PR #2715's Lessons in War example.
+// The Mutewind node is intentionally incompatible with the chosen Redblade
+// effect so the browser must discard it while preserving the Redblade node.
+const warbandXml = `<PathOfBuilding2>
+<Build level="85" className="Duelist" ascendClassName="Master at Arms" targetVersion="0_1"/>
+<Tree activeSpec="1"><Spec treeVersion="1_0" classInternalId="3" ascendancyInternalId="Duelist1" nodes="42350,42459,50986,59779,62386,635,52449,40578">
+<Overrides><VariantOverride nodeId="635" effectId="19007"/><AttributeOverride strNodes="" dexNodes="" intNodes=""/></Overrides>
+</Spec></Tree></PathOfBuilding2>`;
+export const poe2WarbandCode = deflateSync(Buffer.from(warbandXml)).toString("base64url");
+
+export function poe2PassiveScalingCode(withScaling, dexterity = 100) {
+  const scaling = withScaling ? "\n1% increased Attack Speed per 20 Dexterity, up to a maximum of 12%" : "";
+  const build = `<PathOfBuilding2>
+<Build level="1" className="Duelist" targetVersion="0_1"/>
+<Tree activeSpec="1"><Spec treeVersion="1_0" classInternalId="3" nodes=""/></Tree>
+<Items activeItemSet="1"><Item id="1">Rarity: RARE
+Acceptance Band
+Gold Ring
+Implicits: 0
++${dexterity} to Dexterity${scaling}</Item><Item id="2">Rarity: NORMAL
+Shortsword</Item><ItemSet id="1"><Slot name="Ring 1" itemId="1"/><Slot name="Weapon 1" itemId="2"/></ItemSet></Items>
+</PathOfBuilding2>`;
+  return deflateSync(Buffer.from(build)).toString("base64url");
+}
 
 export function checkPoe2Export(code) {
   const result = inflateSync(Buffer.from(code, "base64url")).toString();
