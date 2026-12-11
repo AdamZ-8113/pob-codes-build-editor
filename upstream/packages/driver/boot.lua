@@ -216,7 +216,10 @@ mainObject["OnInit"] = function(self)
         calculationScheduler.cancel()
         initBuild(build, ...)
         installOAuthLogoutHook(build)
-        if poe2 then return end
+        if poe2 then
+            installNodePowerWorkers(build, true)
+            return
+        end
         local tooltipCacheMode = GetRuntimeItemTooltipCacheMode()
         installItemTooltipCache(build, nil, tooltipCacheMode == 1 and 'operations' or tooltipCacheMode == -1 and 'off' or 'calculator')
         installItemComparisonWorkers(build)

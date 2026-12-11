@@ -121,7 +121,57 @@ describe("PoE2 browser performance ports", function()
 		assert.are.equal(normal, calls[3].node)
 		assert.is_false(calls[3].useFullDPS)
 		assert.is_true(calls[3].skipEHP)
+
+		local serialPower = normal.power.singleStat
+		local delegated = false
+		tab.powerMax = nil
+		tab.nodePowerBatchAvailable = function() return true end
+		tab.evaluateNodePowerBatch = function(self, items, calc, base)
+			-- A frame can draw the tree while the helper job is outstanding.
+			assert.is_table(self.powerMax)
+			assert.are.equal(serialPower, normal.power.singleStat)
+			assert.are.equal(1, #items)
+			delegated = true
+			coroutine.yield()
+			return { self:EvaluateNodePowerItem(items[1], calc, base) }
+		end
+		run()
+		assert.is_true(delegated)
+		assert.are.equal(serialPower, normal.power.singleStat)
 		assert.same({ }, visible.power)
+	end)
+
+	it("merges delegated path scores and falls back to the same calculator if helpers fail", function()
+		local node = { power = { pathPowerPending = true } }
+		local override = { addNodes = { [node] = true } }
+		local tab = setmetatable({
+			powerStat = { stat = "TotalDPS" },
+			build = { },
+		}, { __index = common.classes.CalcsTab })
+		local localCalls = 0
+		local function calculate(args)
+			assert.are.equal(override, args)
+			localCalls = localCalls + 1
+			return { TotalDPS = 38 }
+		end
+		tab.nodePowerBatchAvailable = function() return true end
+		for _, useHelper in ipairs({ true, false }) do
+			tab.pathPowerQueue = {
+				list = { { node = node, override = override } },
+				calcFunc = calculate,
+				calcBase = { TotalDPS = 30 },
+			}
+			tab.evaluateNodePowerBatch = function(_, items, _, _, pathPower)
+				assert.is_true(pathPower)
+				assert.same({ override }, items)
+				if useHelper then return { { singleStat = 8 } } end
+			end
+			tab:PathPowerBuilder()
+			assert.are.equal(8, node.power.pathPower)
+			assert.is_nil(node.power.pathPowerPending)
+			assert.is_nil(tab.pathPowerQueue)
+		end
+		assert.are.equal(1, localCalls)
 	end)
 
 	it("preserves every selectable power metric when unused calculation stages are skipped", function()

@@ -9,7 +9,7 @@ local function clearProgress(tree)
         tree.powerBuilderToastId = nil
     end
 end
-return function(build)
+return function(build, nativeProgress)
     -- Imports reuse the build object but replace its tree and callbacks.
     clearProgress(progressTree)
     progressTree = build.treeTab
@@ -26,7 +26,7 @@ return function(build)
     local tab = build.calcsTab
     if not tab or type(tab.EvaluateNodePowerItem) ~= 'function' then return end
     local complete = build.powerBuilderCallback
-    if complete then
+    if complete and not nativeProgress then
         build.powerBuilderCallback = function(...)
             -- PoB clears the ID while starting a timed hide animation. The
             -- browser may go idle before that animation gets another frame.
@@ -39,7 +39,26 @@ return function(build)
     end
     local progress = build.powerBuilderProgressCallback
     local reportPercent = 0
-    if progress then
+    local reportPhase, lastProgressAt
+    if progress and nativeProgress then
+        build.powerBuilderProgressCallback = function(percent, pathPower)
+            local phase = pathPower == true
+            local now = GetTime()
+            if reportPhase ~= phase then
+                reportPhase, reportPercent, lastProgressAt = phase, 0, now
+                if build.treeTab then build.treeTab.lastProgressToastUpdate = -math.huge end
+                progress(0, pathPower)
+                return
+            end
+            -- Workers report completed chunks. Limit display updates without
+            -- changing how those chunks are calculated or delaying completion.
+            local nextPercent = math.min(99, percent or 0, reportPercent + 10)
+            if nextPercent > reportPercent and now - lastProgressAt >= 160 then
+                reportPercent, lastProgressAt = nextPercent, now
+                progress(reportPercent, pathPower)
+            end
+        end
+    elseif progress then
         build.powerBuilderProgressCallback = function(percent)
             -- The final merge replays PoB's node walk. Keep its percentages
             -- from moving backwards after delegated evaluations complete.
@@ -62,10 +81,10 @@ return function(build)
         -- Announce 0% before planning, then retain measured progress on reopen.
         -- Reopening a hidden heatmap resumes its indicator; manual dismissal
         -- remains respected until a new report starts.
-        local resumeProgress = self.powerBuilder and tree and ToastNotification
+        local resumeProgress = not nativeProgress and self.powerBuilder and tree and ToastNotification
             and not ToastNotification:Exists(tree.powerBuilderToastId)
             and not ToastNotification:WasDismissed(tree.powerBuilderToastId)
-        if build.powerBuilderProgressCallback and (self.powerBuildFlag or resumeProgress) then
+        if not nativeProgress and build.powerBuilderProgressCallback and (self.powerBuildFlag or resumeProgress) then
             if self.powerBuildFlag then
                 reportPercent = 0
                 clearProgress(tree)
@@ -77,11 +96,21 @@ return function(build)
             CancelUniqueSort()
         end
         if self.powerBuildFlag then
+            if nativeProgress and progress then
+                reportPhase = nil
+                build.powerBuilderProgressCallback(0)
+            end
             local eligible, reason = self:nodePowerBatchAvailable()
             self.nodePowerStatus = {mode='serial', reason=reason or 'small-workload',
                 metric=(self.powerStat or data.powerStatList[1]).label,
                 depth=self.nodePowerMaxDepth or 'All', eligible=eligible,
                 localCompleted=0, remoteCompleted=0, completed=false}
+        end
+        -- The renderer and the UI's share of the calculation use the same
+        -- worker. Let the tree handle pointer moves while helpers keep running.
+        local viewer = nativeProgress and tree and tree.viewer
+        if viewer and viewer.dragX and not self.powerBuildFlag and (self.powerBuilder or self.pathPowerQueue) then
+            return
         end
         local result = table.pack(buildPower(self, ...))
         if self.nodePowerStatus and not self.powerBuildFlag and not self.powerBuilder then
@@ -104,7 +133,7 @@ return function(build)
         end
         return false, 'unknown-metric'
     end
-    tab.evaluateNodePowerBatch = function(self, items, calc, base)
+    tab.evaluateNodePowerBatch = function(self, items, calc, base, pathPower)
         if #items < 200 or not self:nodePowerBatchAvailable() then return end
         CancelUniqueSort()
         local helpers, revision, metric, depth = NodePowerAvailable(), build.outputRevision,
@@ -214,7 +243,7 @@ return function(build)
                         xml=xml, metric=metric, items=remote}))
                 end
             end
-            local deadline = GetTime() + 20
+            local deadline = GetTime() + (nativeProgress and 5 or 20)
             while localIndex <= #localItems do
                 local index = localItems[localIndex]
                 values[index] = self:EvaluateNodePowerItem(items[index], calc, base)
@@ -226,7 +255,7 @@ return function(build)
                 -- Final replies move that count into remoteCompleted exactly once;
                 -- a tail handoff starts a new request against the same report total.
                 build.powerBuilderProgressCallback(math.floor(
-                    (status.localCompleted + status.remoteCompleted + remoteProgress) / #items * 100))
+                    (status.localCompleted + status.remoteCompleted + remoteProgress) / #items * 100), pathPower)
             end
             if remoteDone and localIndex > #localItems then
                 self.nodePowerDelegation.completed = true

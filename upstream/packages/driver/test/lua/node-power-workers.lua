@@ -87,6 +87,40 @@ return function(install)
         build.powerBuilderCallback('no toast') -- Dismissed/absent indicators also complete.
         ToastNotification=originalToast
     end
+    do
+        local originalTime, now = GetTime, 0
+        GetTime = function() return now end
+        local displayed, calls = {}, 0
+        local viewer = {}
+        local tab = {EvaluateNodePowerItem=function() end, powerBuildFlag=true}
+        tab.BuildPower = function(self)
+            calls = calls + 1
+            self.powerBuildFlag, self.powerBuilder = false, {}
+        end
+        local build = {treeTab={viewer=viewer}, calcsTab=tab}
+        build.powerBuilderProgressCallback = function(percent, pathPower)
+            displayed[#displayed + 1] = {percent, pathPower}
+        end
+        install(build, true)
+        tab:BuildPower()
+        assert(displayed[1][1] == 0)
+        now = 159; build.powerBuilderProgressCallback(60)
+        assert(#displayed == 1, 'Fast callbacks do not repaint the indicator')
+        now = 160; build.powerBuilderProgressCallback(60)
+        now = 320; build.powerBuilderProgressCallback(90)
+        now = 480; build.powerBuilderProgressCallback(13)
+        assert(#displayed == 3 and displayed[2][1] == 10 and displayed[3][1] == 20,
+            'Display advances in bounded steps and never regresses within a phase')
+        build.powerBuilderProgressCallback(80, true)
+        assert(displayed[4][1] == 0 and displayed[4][2], 'Path calculations start their own progress phase')
+        viewer.dragX = 200; tab:BuildPower()
+        assert(calls == 1, 'A tree drag suspends the foreground report coroutine')
+        viewer.dragX = nil; tab:BuildPower()
+        assert(calls == 2, 'Releasing the pointer resumes the report')
+        tab.powerBuildFlag = true; tab:BuildPower()
+        assert(displayed[5][1] == 0 and not displayed[5][2], 'Replacement reports start in the node phase')
+        GetTime = originalTime
+    end
     local function completeReply()
         if reply then return end
         reply={}
