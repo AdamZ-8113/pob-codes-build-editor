@@ -651,6 +651,18 @@ static char *s_runtime_profile = NULL;
 static char *s_configuration_result = NULL;
 
 EMSCRIPTEN_KEEPALIVE
+void on_visibility_lost(void) {
+    if (!GL) return;
+    lua_getglobal(GL, "updateUniqueComparisonVisibility");
+    if (!lua_isfunction(GL, -1)) { lua_pop(GL, 1); return; }
+    lua_pushboolean(GL, 0);
+    if (lua_pcall(GL, 1, 0, 0) != LUA_OK) {
+        OnError(GL);
+        lua_pop(GL, 1);
+    }
+}
+
+EMSCRIPTEN_KEEPALIVE
 int flush_calculations(void) {
     if (!GL) return 0;
     lua_getglobal(GL, "flushCalculations");

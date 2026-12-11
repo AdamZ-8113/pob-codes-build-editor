@@ -67,6 +67,7 @@ type Imports = {
   configureCalculationScheduling: (enabled: number) => number;
   refreshBuildList: () => number;
   onFrame: () => number;
+  onVisibilityLost: () => void;
   sentryTestCrash: () => void;
   onKeyUp: (name: string, doubleClick: number) => void;
   onKeyDown: (name: string, doubleClick: number) => void;
@@ -420,7 +421,10 @@ export class DriverWorker {
   }
 
   handleVisibilityChange(visible: boolean) {
-    if (!visible) this.flushInput();
+    if (!visible) {
+      this.flushInput();
+      this.imports?.onVisibilityLost();
+    }
     this.visible = visible;
     if (visible) {
       this.invalidate();
@@ -537,6 +541,7 @@ export class DriverWorker {
       configureCalculationScheduling: module.cwrap("configure_calculation_scheduling", "number", ["number"]),
       refreshBuildList: module.cwrap("refresh_build_list", "number", []),
       onFrame: module.cwrap("on_frame", "number", []),
+      onVisibilityLost: module.cwrap("on_visibility_lost", null, []),
       sentryTestCrash: module.cwrap("sentry_test_crash", null, []),
       onKeyUp: module.cwrap("on_key_up", "number", ["string", "number"]),
       onKeyDown: module.cwrap("on_key_down", "number", ["string", "number"]),
