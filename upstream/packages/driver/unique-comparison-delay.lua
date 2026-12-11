@@ -4,8 +4,10 @@ local installed = setmetatable({}, { __mode = "k" })
 local active
 local activeDb
 local activeBuild, activeCancel
-function updateUniqueComparisonVisibility()
-    if activeBuild and activeBuild.viewMode ~= "ITEMS" and activeCancel then activeCancel(true) end
+function updateUniqueComparisonVisibility(visible)
+    if activeBuild and activeCancel and (activeBuild.viewMode ~= "ITEMS" or (visible == false and active.pending)) then
+        activeCancel(true)
+    end
 end
 function getUniqueComparisonProfile()
     local s = active or { pending = false, deferred = 0, completed = 0, cancelled = 0 }
@@ -42,7 +44,7 @@ return function(build)
     installed[db], active = stats, stats
     local originalTooltip, originalDraw, originalKeyUp = db.AddValueTooltip, db.Draw, db.OnKeyUp
     local ownDraw = rawget(db, "Draw")
-    local state, seen, lastDrawAt
+    local state, seen
     local function cancel(clear)
         if state and state.pending then
             stats.cancelled = stats.cancelled + 1
@@ -102,11 +104,6 @@ return function(build)
     end
     db.Draw = function(self, ...)
         seen = false
-        local now = GetTime()
-        -- A backgrounded tab or a different PoB screen may stop drawing this
-        -- control. Returning must start a fresh pending hover, not expire it.
-        if state and state.pending and lastDrawAt and now - lastDrawAt > 250 then cancel(true) end
-        lastDrawAt = now
         -- PoB's superclass proxy resolves instance fields before parent methods.
         -- Hide our instance override while originalDraw delegates to ListControl.
         local wrapper = rawget(self, "Draw")

@@ -345,7 +345,8 @@ tests compare semantic XML and undo/redo with synchronous behavior.
 
 `unique-comparison-delay.lua` wraps only the unique database tooltip/control.
 It retains base text and delays exact stat differences until a stable 150 ms hover;
-wheel, row, revision, modifier or screen changes cancel/restart pending work. It
+wheel, row, revision, modifier, screen or tab visibility changes cancel or restart
+pending work. Slow frames preserve the hover deadline. It
 invalidates PoB's cached pending tooltip when ready and then calls the original
 comparison/cache. Native and browser regressions cover stationary completion,
 wheel boundaries, focus-routed wheel input, cancellation and exact tooltip reuse.
