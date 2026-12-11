@@ -12,10 +12,10 @@ index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830
  		local totalGlobalQuality = 0
  		if displayInstance.gemPropertyInfo then
 diff --git a/src/Classes/Item.lua b/src/Classes/Item.lua
-index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf927c02038 100644
+index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb05b912910 100644
 --- a/src/Classes/Item.lua
 +++ b/src/Classes/Item.lua
-@@ -725,7 +725,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+@@ -749,7 +749,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  				for modId, modData in pairs(self.affixes) do
  					-- these can produce false positives, and only ever exist on the monk glove base
  					if modId:match("^HandWraps") and not self.name:match("Fists of Stone") then
@@ -24,7 +24,7 @@ index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf9
  					end
  					if modData.affix == modName then
  						if self:GetModSpawnWeight(modData) > 0 then
-@@ -743,6 +743,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+@@ -767,6 +767,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  							end
  						end
  					end
@@ -32,7 +32,7 @@ index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf9
  				end
  				if #self.pendingAffixList == 0 and #backupAffixList > 0 then
  					self.pendingAffixList = backupAffixList
-@@ -1419,7 +1420,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+@@ -1464,7 +1465,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  					local strippedModLine = getRuneLineParts(modLine.line)
  					if (disabledRuneLines[strippedModLine] or 0) > 0 then
  						modLine.disabled = true
@@ -41,7 +41,7 @@ index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf9
  					end
  				end
  			end
-@@ -1651,7 +1652,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+@@ -1696,7 +1697,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  		if #self.modMagnitudeMods > 0 then
  			for _, modMagnitudeMod in ipairs(self.modMagnitudeMods) do
  				if self:UsesVersionedOrGroupedVariants() and not self:CheckModLineVariant(modMagnitudeMod.sourceLine) then
@@ -50,7 +50,7 @@ index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf9
  				end
  				local modLists
  				if modMagnitudeMod.modType then
-@@ -1663,7 +1664,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+@@ -1708,7 +1709,7 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  					for _, mod in ipairs(mods or {}) do
  						-- avoid scaling variant lines which are not active
  						if self:GetModLineVariantCount(mod) == 0 or mod.unscalable then
@@ -59,7 +59,7 @@ index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf9
  						end
  						-- Modifiers that grant skills are not affected by modifier magnitude.
  						local grantsSkill = false
-@@ -1713,8 +1714,10 @@ function ItemClass:ParseRaw(raw, rarity, highQuality)
+@@ -1758,8 +1759,10 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  								mod.extra = extra
  							end
  						end
@@ -70,6 +70,26 @@ index 3d6258948b2c763f0b935f839648a2ce981edeeb..acabe4cd7107646e01f777fdc67a9bf9
  			end
  		end
  	end
+@@ -1918,7 +1921,7 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
+ 			if baseLevel == reportedLevel then
+ 				score += 1
+ 			elseif baseLevel > reportedLevel then
+-				score -= 1
++				score = score - 1
+ 			end
+ 		end
+ 		for attribute, value in pairs(reportedAttributeReq) do
+@@ -2139,8 +2142,8 @@ function ItemClass:BuildRaw()
+ 			t_insert(rawLines, "Base Variant: " .. baseName)
+ 		end
+ 		for index = 1, #self.baseList do
+-			local baseTypeId = self.baseTypeIds?.[index]
+-			if #(data.itemBasesByName[data.itemBases[baseTypeId]?.name] or { }) > 1 then
++			local baseTypeId = self.baseTypeIds and self.baseTypeIds[index]
++			if #(data.itemBasesByName[data.itemBases[baseTypeId] and data.itemBases[baseTypeId].name] or { }) > 1 then
+ 				t_insert(rawLines, "Base Type Id: " .. index .. "=" .. baseTypeId)
+ 			end
+ 		end
 diff --git a/src/Classes/Tooltip.lua b/src/Classes/Tooltip.lua
 index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689d5bdcfbe 100644
 --- a/src/Classes/Tooltip.lua
@@ -130,10 +150,10 @@ index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee
  		end
  	end
 diff --git a/src/Modules/CalcOffence.lua b/src/Modules/CalcOffence.lua
-index 960a5e16d476894222bc0b6eab8a001ecd2c0fcd..e0296fdac0991657e24ec28c4714625e5214c47e 100644
+index ddb7b161e9eb5050e0885afee236328a273e9322..96494798e865439c5d529ea614c9b1d0f4c81c2c 100644
 --- a/src/Modules/CalcOffence.lua
 +++ b/src/Modules/CalcOffence.lua
-@@ -5188,7 +5188,7 @@ function calcs.offence(env, actor, activeSkill)
+@@ -5522,7 +5522,7 @@ function calcs.offence(env, actor, activeSkill)
  			return baseVal
  		end
  
@@ -143,10 +163,10 @@ index 960a5e16d476894222bc0b6eab8a001ecd2c0fcd..e0296fdac0991657e24ec28c4714625e
  		---@param ailment string
  		---@param ailmentDamageType table
 diff --git a/src/Modules/ModParser.lua b/src/Modules/ModParser.lua
-index 814ba44e41044f3d1e3951ef92ad0e31c92fde4c..4d897accef73689f9d122f91c38ea384cd1d1348 100644
+index 21ac64e5f114b4df25027ec50c11dcc9051fd581..1def47b788529f042a7d3a82cf0d8a9f2779c030 100644
 --- a/src/Modules/ModParser.lua
 +++ b/src/Modules/ModParser.lua
-@@ -6163,7 +6163,7 @@ local specialModList = {
+@@ -6135,7 +6135,7 @@ local specialModList = {
  			fissure = "CreatesFissure",
  			orb = "Orb",
  		}

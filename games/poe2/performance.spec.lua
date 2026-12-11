@@ -69,12 +69,12 @@ describe("PoE2 browser performance ports", function()
 		local granted = { id = 102, modKey = "granted", power = { singleStat = 99 } }
 		local tab = setmetatable({
 			build = { spec = { nodes = { }, tree = { clusterNodeMap = { visible, granted } } } },
-			mainEnv = { grantedPassives = { [granted.id] = true } },
+			mainEnv = { grantedPassives = { [granted.id] = true }, radiusJewelList = { } },
 		}, { __index = tabClass })
 		local calls = { }
 		function tab:GetMiscCalculator()
-			return function(override, useFullDPS, _, options)
-				table.insert(calls, { node = next(override.addNodes), useFullDPS = useFullDPS, options = options })
+			return function(override, useFullDPS, options, skipEHP)
+				table.insert(calls, { node = next(override.addNodes), useFullDPS = useFullDPS, options = options, skipEHP = skipEHP })
 				return {
 					TotalDPS = 10, FullDPS = 25, CombinedDPS = 10,
 					LifeUnreserved = 100, Armour = 0, EnergyShield = 0, Evasion = 0,
@@ -102,7 +102,7 @@ describe("PoE2 browser performance ports", function()
 		run()
 		assert.are.equal(1, #calls)
 		assert.are.equal(visible, calls[1].node)
-		assert.same({ skipEHP = true, skipTreeFullDPS = true }, calls[1].options)
+		assert.is_true(calls[1].skipEHP)
 		assert.are.equal(8, visible.power.singleStat)
 		assert.same({ }, granted.power)
 
@@ -110,17 +110,17 @@ describe("PoE2 browser performance ports", function()
 		run()
 		assert.are.equal(2, #calls)
 		assert.is_true(calls[2].useFullDPS)
-		assert.same({ skipEHP = true, skipTreeFullDPS = false }, calls[2].options)
+		assert.same({ fullDPSOnly = true }, calls[2].options)
 		assert.are.equal(20, visible.power.singleStat)
 
-		local normal = { id = 103, modKey = "normal", power = { } }
+		local normal = { id = 103, type = "Normal", modKey = "normal", power = { } }
 		tab.build.spec.nodes[normal.id] = normal
 		tab.powerStat = nil
 		run()
 		assert.are.equal(3, #calls)
 		assert.are.equal(normal, calls[3].node)
 		assert.is_false(calls[3].useFullDPS)
-		assert.same({ skipEHP = true, skipTreeFullDPS = true }, calls[3].options)
+		assert.is_true(calls[3].skipEHP)
 		assert.same({ }, visible.power)
 	end)
 
@@ -139,10 +139,10 @@ describe("PoE2 browser performance ports", function()
 			runCallback("OnFrame")
 			local calculate, base = build.calcsTab:GetMiscCalculator()
 			local override = { conditions = { } }
-			local full = calculate(override, false)
-			local skipped = calculate(override, false, nil, { skipEHP = true, skipTreeFullDPS = true })
-			local defence = calculate(override, false, nil, { skipTreeFullDPS = true })
-			local fullDPS = calculate(override, true, nil, { skipEHP = true })
+			local full = calculate(override, true)
+			local skipped = calculate(override, false, nil, true)
+			local defence = calculate(override, false)
+			local fullDPS = calculate(override, true, { fullDPSOnly = true })
 			assert.is_number(full.FullDPS)
 			assert.is_number(full.TotalEHP)
 			assert.is_nil(skipped.FullDPS)
@@ -150,6 +150,8 @@ describe("PoE2 browser performance ports", function()
 			assert.is_nil(defence.FullDPS)
 			assert.is_nil(fullDPS.TotalEHP)
 			assert.are.equal(group == 2, full.Minion ~= nil)
+			assert.is_number(defence.PhysicalMaximumHitTaken)
+			assert.is_nil(skipped.PhysicalMaximumHitTaken)
 
 			for _, metric in ipairs(data.powerStatList) do
 				if metric.stat and not metric.ignoreForNodes then
