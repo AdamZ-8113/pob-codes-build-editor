@@ -305,10 +305,19 @@ index 8587f6070ddd0c0f9f072092c7fe6f5043a8d635..4b3a62a3cd887f6c0853bcf04b46c66f
  end
  
 diff --git a/src/Classes/ItemDBControl.lua b/src/Classes/ItemDBControl.lua
-index 47ba6bd35f7ba2b4c8ce2ec126329f359c55a3d5..33e50e264ba15ddce2e05eaa7dcfa947036b87e0 100644
+index 4d485d137b8a838ccf12a6f5ecc3f37dd9fba8fc..2022936458874cc244c9fdfeec6962c89806013d 100644
 --- a/src/Classes/ItemDBControl.lua
 +++ b/src/Classes/ItemDBControl.lua
-@@ -248,20 +248,50 @@ function ItemDBClass:ListBuilder()
+@@ -239,38 +239,68 @@ function ItemDBClass:BuildSortOrder()
+ 	t_insert(self.sortOrder, self.sortControl.NAME)
+ end
+ 
+ function ItemDBClass:ListBuilder()
+ 	local list = { }
+ 	for id, item in pairs(self.db.list) do
+ 		if self:DoesItemMatchFilters(item) then
+ 			t_insert(list, item)
+ 		end
  	end
  
  	if self.sortDetail and self.sortDetail.stat then -- stat-based
@@ -317,10 +326,10 @@ index 47ba6bd35f7ba2b4c8ce2ec126329f359c55a3d5..33e50e264ba15ddce2e05eaa7dcfa947
 +		local useFullDPS = sortDetail.stat == "FullDPS"
  		local start = GetTime()
 -		local calcFunc, calcBase = self.itemsTab.build.calcsTab:GetMiscCalculator(self.build)
--		local weaponSet = self.itemsTab.build.calcsTab.mainEnv and self.itemsTab.build.calcsTab.mainEnv.weaponSet or (self.itemsTab.activeItemSet.useSecondWeaponSet and 2 or 1)
+-		local weaponSet = self.itemsTab.build.calcsTab.mainEnv and self.itemsTab.build.calcsTab.mainEnv.weaponSet or self.itemsTab.activeItemSet.weaponSet
 +		local build = self.itemsTab.build
 +		local calcFunc = build.calcsTab:GetMiscCalculator(self.build)
-+		local weaponSet = build.calcsTab.mainEnv and build.calcsTab.mainEnv.weaponSet or (self.itemsTab.activeItemSet.useSecondWeaponSet and 2 or 1)
++		local weaponSet = build.calcsTab.mainEnv and build.calcsTab.mainEnv.weaponSet or self.itemsTab.activeItemSet.weaponSet
 +		local statCache
 +		if self.dbType == "UNIQUE" then
 +			if not self.statCache or self.statCacheRevision ~= build.outputRevision or self.statCacheCalculator ~= calcFunc then
@@ -368,11 +377,29 @@ index 47ba6bd35f7ba2b4c8ce2ec126329f359c55a3d5..33e50e264ba15ddce2e05eaa7dcfa947
  			local now = GetTime()
  			if now - start > 50 then
  				self.defaultText = "^7Sorting... ("..m_floor(itemIndex/#list*100).."%)"
+ 				coroutine.yield()
+ 				start = now
+ 			end
+ 		end
+ 	end
+ 
+ 	table.sort(list, function(a, b)
+ 		for _, data in ipairs(self.sortOrder) do
+ 			local aVal = a[data.key]
 diff --git a/src/Classes/ItemsTab.lua b/src/Classes/ItemsTab.lua
-index d628a9dbd3cb2e9641016f4e7fb8602c6ad0769c..86769856dca65fc9598fc7fba464908ab94312ae 100644
+index 8811f1a52b083452c22928092c3201b9d3959e9a..b54fb522b069a8e17d865b56a1771b5e1ed8fd50 100644
 --- a/src/Classes/ItemsTab.lua
 +++ b/src/Classes/ItemsTab.lua
-@@ -4485,27 +4485,31 @@ function ItemsTabClass:AddItemTooltip(tooltip, item, slot, dbMode, maxWidth)
+@@ -4483,45 +4483,49 @@ function ItemsTabClass:AddItemTooltip(tooltip, item, slot, dbMode, maxWidth)
+ 		-- tooltips only for affected slots" checked, we can just compare that
+ 		-- one slot
+ 		if main.slotOnlyTooltips and slot then
+ 			slot = type(slot) ~= "string" and slot or self.slots[slot]
+ 			if slot and slot.weaponSet then
+ 				slot = self.slots[weaponSetSlotName(slot.slotName, weaponSet)]
+ 			end
+ 			if slot then addCompareForSlot(slot) end
+ 			return
  		end
  
  
@@ -421,11 +448,29 @@ index d628a9dbd3cb2e9641016f4e7fb8602c6ad0769c..86769856dca65fc9598fc7fba464908a
  		end
  
  
+ 		-- either the same unique or same base type
+ 		local function similar(compareItem, sameUnique)
+ 			-- empty slot
+ 			if not compareItem then return 0 end
+ 
+ 			local sameBaseType = not isUnique
+ 				and compareItem.rarity ~= "UNIQUE" and compareItem.rarity ~= "RELIC"
+ 				and item.base.type == compareItem.base.type
+ 				and item.base.subType == compareItem.base.subType
 diff --git a/src/Classes/PassiveTreeView.lua b/src/Classes/PassiveTreeView.lua
-index 38690a7acf8feb9d56313e5496d036c4d4cb2482..704c549e80fc835d7946a19b7a580846d326af40 100644
+index 128e2ba98caf606e82f1c123941ff2dc133554f1..3f08db3294f538a1f85ec2277df37b62dddf1f64 100644
 --- a/src/Classes/PassiveTreeView.lua
 +++ b/src/Classes/PassiveTreeView.lua
-@@ -178,6 +178,7 @@ function PassiveTreeViewClass:Draw(build, viewPort, inputEvents)
+@@ -170,24 +170,25 @@ function PassiveTreeViewClass:GetCompareNodeColor(node, compareNode, spec, build
+ 		end
+ 	end
+ 	return 1, 1, 1
+ end
+ 
+ ---@param build Build
+ ---@param viewPort any
+ ---@param inputEvents any
+ function PassiveTreeViewClass:Draw(build, viewPort, inputEvents)
  	local spec = build.spec
  	---@type PassiveTree
  	local tree = spec.tree
@@ -433,7 +478,25 @@ index 38690a7acf8feb9d56313e5496d036c4d4cb2482..704c549e80fc835d7946a19b7a580846
  
  	local cursorX, cursorY = GetCursorPos()
  	local mOver = cursorX >= viewPort.x and cursorX < viewPort.x + viewPort.width and cursorY >= viewPort.y and cursorY < viewPort.y + viewPort.height
-@@ -1100,7 +1101,7 @@ function PassiveTreeViewClass:Draw(build, viewPort, inputEvents)
+ 
+ 	-- Process input events
+ 	local treeClick
+ 	for _, event in ipairs(inputEvents) do
+ 		if event.type == "KeyDown" then
+ 			if event.key == "LEFTBUTTON" then
+ 				if mOver then
+ 					-- Record starting coords of mouse drag
+ 					-- Dragging won't actually commence unless the cursor moves far enough
+@@ -1095,25 +1096,25 @@ function PassiveTreeViewClass:Draw(build, viewPort, inputEvents)
+ 				self:DrawAsset(base, scrX, scrY, scale)
+ 				SetDrawColor(1, 1, 1);
+ 			elseif node.type == "Socket" then
+ 				self:DrawAsset(base, scrX, scrY, scale)
+ 			elseif node.type == "OnlyImage" then
+ 				SetDrawColor(1,1,1, 0.15)
+ 				self:DrawAsset(base, scrX, scrY, scale)
+ 			else
+ 
  				local shouldFadeOut = not self.showHeatMap
  					and not launch.devModeAlt
  					and not node.alloc
@@ -442,7 +505,25 @@ index 38690a7acf8feb9d56313e5496d036c4d4cb2482..704c549e80fc835d7946a19b7a580846
  				if shouldFadeOut then
  					SetDrawColor(halfGray)
  				end
-@@ -1391,6 +1392,13 @@ function PassiveTreeViewClass:DrawAsset(data, x, y, scale, isHalf)
+ 
+ 				self:DrawAsset(base, scrX, scrY, scale)
+ 
+ 				if shouldFadeOut then
+ 					SetDrawColor(1, 1, 1, 1);
+ 				end
+ 			end
+ 		end
+ 
+@@ -1387,24 +1388,31 @@ end
+ function PassiveTreeViewClass:DrawAsset(data, x, y, scale, isHalf)
+ 	if not data or not data.found then
+ 		return
+ 	end
+ 	if data.width == 0 then
+ 		data.width, data.height = data.handle:ImageSize()
+ 		if data.width == 0 then
+ 			return
+ 		end
  	end
  	local width = data.width * scale
  	local height = data.height * scale
@@ -456,24 +537,12 @@ index 38690a7acf8feb9d56313e5496d036c4d4cb2482..704c549e80fc835d7946a19b7a580846
  	if isHalf then
  		DrawImage(data.handle, x - width, y - height * 2, width * 2, height * 2)
  		DrawImage(data.handle, x - width, y, width * 2, height * 2, 0, 1, 1, 0)
-diff --git a/src/Modules/Data.lua b/src/Modules/Data.lua
-index 6da6492fe030f2d161fd89d2be658ef7a03b270e..2df802184e29477df7668dcbbc240d154e4e0395 100644
---- a/src/Modules/Data.lua
-+++ b/src/Modules/Data.lua
-@@ -165,11 +165,11 @@ data.powerStatList = {
- 	{ stat="ProjectileAvoidChance", label="Projectile avoid chance" },
- 	{ stat="TotalEHP", label="Effective Hit Pool", requiresEHP=true },
- 	{ stat="SecondMinimalMaximumHitTaken", label="Eff. Maximum Hit Taken", requiresEHP=true },
--	{ stat="PhysicalMaximumHitTaken", label="Physical Max Hit" },
--	{ stat="LightningMaximumHitTaken", label="Lightning Max Hit" },
--	{ stat="ColdMaximumHitTaken", label="Cold Max Hit" },
--	{ stat="FireMaximumHitTaken", label="Fire Max Hit" },
--	{ stat="ChaosMaximumHitTaken", label="Chaos Max Hit" },
-+	{ stat="PhysicalMaximumHitTaken", label="Physical Max Hit", requiresEHP=true },
-+	{ stat="LightningMaximumHitTaken", label="Lightning Max Hit", requiresEHP=true },
-+	{ stat="ColdMaximumHitTaken", label="Cold Max Hit", requiresEHP=true },
-+	{ stat="FireMaximumHitTaken", label="Fire Max Hit", requiresEHP=true },
-+	{ stat="ChaosMaximumHitTaken", label="Chaos Max Hit", requiresEHP=true },
- 	{ stat="PhysicalTakenHit", label="Taken Phys dmg", transform=function(value) return -value end, requiresEHP=true },
- 	{ stat="LightningTakenHit", label="Taken Lightning dmg", transform=function(value) return -value end, requiresEHP=true },
- 	{ stat="ColdTakenHit", label="Taken Cold dmg", transform=function(value) return -value end, requiresEHP=true },
+ 	else
+ 		if data[2] then
+ 			DrawImage(data.handle, x - width, y - height, width * 2, height * 2, data[1], data[2], data[3], data[4], data[5] or 1)
+ 		else
+ 			DrawImage(data.handle, x - width, y - height, width * 2, height * 2, data[1])
+ 		end
+ 	end
+ end
+ 

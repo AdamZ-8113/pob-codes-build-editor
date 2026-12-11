@@ -19,12 +19,13 @@ describe("PoE2 browser performance ports", function()
 		}
 		local itemsTab = {
 			build = build,
-			activeItemSet = { useSecondWeaponSet = false },
+			activeItemSet = { weaponSet = 1 },
 			slots = {
 				["Ring 1"] = { shown = function() return true end },
 				["Ring 3"] = { shown = function() return showRing end },
 				["Charm"] = { shown = function() return true end },
 				["Weapon 1 Swap"] = { weaponSet = 2, shown = function() return false end },
+				["Weapon 1 Set 3"] = { weaponSet = 3, shown = function() return false end },
 			},
 			IsItemValidForSlot = function(_, candidate, slotName)
 				return (candidate == charm) == (slotName == "Charm")
@@ -61,6 +62,10 @@ describe("PoE2 browser performance ports", function()
 		control:ListBuilder()
 		assert.are.equal(-20, item.measuredPower)
 		assert.are.equal(4, calls["Weapon 1 Swap"])
+		build.calcsTab.mainEnv = nil
+		itemsTab.activeItemSet.weaponSet = 3
+		control:ListBuilder()
+		assert.are.equal(1, calls["Weapon 1 Set 3"])
 	end)
 
 	it("clears old cluster scores without evaluating them for Offence/Defence", function()

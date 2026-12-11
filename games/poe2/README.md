@@ -1,10 +1,16 @@
 # Browser PoB for Path of Exile 2
 
-The editor runs the official community PoB2 beta with reviewed upstream backports
+The editor runs the official community PoB2 beta
 in the same WASM driver and fullscreen viewport as PoE1. The [pin](source-pin.json)
-records the December 8, 2026 beta (`0.24.0`), the merged updates through
-[December 10, 2026](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/commit/8909711e5eb8ff5fd212d4787eb84cf1f380eb1c),
-the assembled Git tree, and the [license](LICENSE.md).
+records the [December 11, 2026 beta](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/commit/bdce84afd83e0f3d88dfa2f64c3bc3fca13c0c90) (`0.25.0`),
+including the 1.0 passive tree and native PoB Codes sharing,
+the assembled Git tree, and the [license](LICENSE.md). The reviewed
+[PoB2 PR #2715](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2715)
+fixes Master at Arms Warband choices. Reviewed PRs
+[#2709](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2709)
+and [#2710](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2710)
+add support for specific 1.0 passive mechanics and wording. Their pinned source
+and each assembled tree are recorded until the changes land upstream.
 The [performance review](performance.md) records which PoE1 changes apply.
 The PoE1 in-game UI patch set is specific to its own payload.
 
@@ -33,7 +39,7 @@ The [browser compatibility patch](browser-compat.patch) translates the beta's
 optional indexing, `continue`, compound subtraction and pipe lambda to the
 Lua syntax supported by the shared WASM interpreter. Large DDS textures are
 served in parts of up to 16 MiB and decoded from their original bytes. All
-five upstream tree versions ship. The payload provenance records the image
+six upstream tree versions ship. The payload provenance records the image
 and part hashes that the release verifier checks.
 
 Use the [local setup](../../README.md#local-setup) once for both games.
@@ -43,7 +49,14 @@ development server, open the usual editor at `http://127.0.0.1:3010/`.
 
 To update the beta, resolve the official repository's `refs/heads/beta` and
 `refs/heads/dev`. Review the commits since their merge base and pin both revisions,
-the merge base and the assembled tree. Verify the beta manifest and upstream
+the merge base and the assembled tree. If carrying unmerged pull requests,
+pin each head and assembled tree. For a multi-commit pull request, record its
+complete linear commit list in `commits`, oldest first, ending at the pinned
+head. For a pull request based on an earlier development revision, record that
+revision as `baseRevision`. The packer checks every parent, verifies that an
+older base is an ancestor of pinned dev, and checks each resulting merge tree.
+Missing history, an unlisted commit, or a changed tree stops the build.
+Verify the beta manifest and upstream
 license bytes, then review each retained patch against the assembled source.
 The packer keeps the beta manifest and marks it as an installed beta so PoB
 uses its normal save directory and keeps developer mode disabled.
