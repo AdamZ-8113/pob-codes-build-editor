@@ -1,18 +1,141 @@
 diff --git a/src/Classes/CalcsTab.lua b/src/Classes/CalcsTab.lua
-index 8587f6070ddd0c0f9f072092c7fe6f5043a8d635..60fd741befbc06e898da0a7b29432676ca53adb2 100644
+index 8587f6070ddd0c0f9f072092c7fe6f5043a8d635..4b3a62a3cd887f6c0853bcf04b46c66f7104a2f1 100644
 --- a/src/Classes/CalcsTab.lua
 +++ b/src/Classes/CalcsTab.lua
-@@ -569,7 +569,8 @@ end
- -- Estimate the offensive and defensive power of all unallocated nodes
- function CalcsTabClass:PowerBuilder()
- 	-- local timer_start = GetTime()
+@@ -557,214 +557,257 @@ end
+ -- Nodes with the same modKey can still calculate differently: radius jewels only apply to the nodes
+ -- in their radius, small, notable and ascendancy passives are scaled separately, and weapon set nodes add a condition
+ local function powerCacheKey(env, node)
+ 	local key = node.modKey .. "|" .. node.type .. (node.isAttribute and "|attribute" or "") .. (node.ascendancyName and "|" .. node.ascendancyName or "") .. "|" .. (node.allocMode or 0)
+ 	for index, rad in ipairs(env.radiusJewelList) do
+ 		if rad.nodes[node.id] then
+ 			key = key .. "|" .. index
+ 		end
+ 	end
+ 	return key
+ end
+ 
+--- Estimate the offensive and defensive power of all unallocated nodes
+-function CalcsTabClass:PowerBuilder()
+-	-- local timer_start = GetTime()
 -	local useFullDPS = self.powerStat and self.powerStat.stat == "FullDPS"
-+	local useClusterPower = self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes
+-	local calcFunc, calcBase = self:GetMiscCalculator()
++-- Use the same upstream calculator options for the UI and every helper.
++function CalcsTabClass:CreateNodePowerCalculator(calcFunc)
++	local _, calcBase = self:GetMiscCalculator()
 +	local useFullDPS = self.powerStat and self.powerStat.stat == "FullDPS" or false
- 	local calcFunc, calcBase = self:GetMiscCalculator()
  	if useFullDPS and calcBase.FullDPS then
- 		-- Only the Full DPS roll-up is read, so the main skill pass can be skipped
-@@ -640,9 +641,11 @@ function CalcsTabClass:PowerBuilder()
+-		-- Only the Full DPS roll-up is read, so the main skill pass can be skipped
+-		local miscCalcFunc = calcFunc
+-		local fastCalcOptions = { fullDPSOnly = true }
+-		calcFunc = function(override) return miscCalcFunc(override, true, fastCalcOptions) end
+-	else
+-		-- Only the stats that read EHP pay for its estimations
+-		local miscCalcFunc = calcFunc
+-		local skipEHP = not (self.powerStat and self.powerStat.requiresEHP)
+-		calcFunc = function(override) return miscCalcFunc(override, useFullDPS, nil, skipEHP) end
++		local options = { fullDPSOnly = true }
++		return function(override) return calcFunc(override, true, options) end
++	end
++	local skipEHP = not (self.powerStat and self.powerStat.requiresEHP)
++	return function(override) return calcFunc(override, useFullDPS, nil, skipEHP) end
++end
++
++function CalcsTabClass:EvaluateNodePowerItem(override, calcFunc, calcBase)
++	local output = calcFunc(override)
++	if self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
++		return { singleStat = self:CalculatePowerStat(self.powerStat, output, calcBase) }
+ 	end
++	local offence, defence = self:CalculateCombinedOffDefStat(output, calcBase)
++	return { singleStat = offence, offence = offence, defence = defence }
++end
++
++-- Plan only standalone node scores here. The report queues full paths using
++-- actual scores, so those jobs are submitted separately by PathPowerBuilder.
++function CalcsTabClass:PowerBuilder()
++	local calcFunc, calcBase = self:GetMiscCalculator()
++	calcFunc = self:CreateNodePowerCalculator(calcFunc)
++	self.nodePowerDelegation = nil
++	local results
++	if self.evaluateNodePowerBatch and self:nodePowerBatchAvailable() then
++		local items, placeholder = { }, { }
++		self:PowerBuilderPass(function(override)
++			items[#items + 1] = override
++			return placeholder
++		end, calcFunc, calcBase, true)
++		results = self:evaluateNodePowerBatch(items, calcFunc, calcBase)
++		if self.powerBuildFlag then return end
++	end
++	local index = 0
++	self:PowerBuilderPass(function(override)
++		if results then
++			index = index + 1
++			return assert(results[index], "Missing passive node score")
++		end
++		return self:EvaluateNodePowerItem(override, calcFunc, calcBase)
++	end, calcFunc, calcBase, false)
++	if results then assert(index == #results, "Passive node traversal changed") end
++end
++
++function CalcsTabClass:PowerBuilderPass(evaluate, calcFunc, calcBase, planning)
++	local useClusterPower = self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes
+ 	local cache = { }
+ 	-- Whole path calculations are only shown in the power report list, so they are deferred to PathPowerBuilder
+ 	local pathQueue = { }
+ 	local distanceMap = { }
+ 	local distanceList = { }
+ 	local newPowerMax = {
+ 		singleStat = 0,
+ 		offence = 0,
+ 		offencePerPoint = 0,
+ 		defence = 0,
+ 		defencePerPoint = 0
+ 	}
+ 	if not self.powerMax then
+ 		self.powerMax = newPowerMax
+ 	end
+ 	if coroutine.running() then
+ 		coroutine.yield()
+ 	end
+ 	
+ 	local start = GetTime()
+ 	local nodeIndex = 0
+ 	local total = 0
+ 
+ 	for nodeId, node in pairs(self.build.spec.nodes) do
+-		wipeTable(node.power)
++		if not planning then wipeTable(node.power) end
+ 		if node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
+ 			local hiddenByLockedAscendancyNode = false
+ 			if node.unlockConstraint then
+ 				for _, unlockNodeId in ipairs(node.unlockConstraint.nodes) do
+ 					local unlockNode = self.build.spec.nodes[unlockNodeId]
+ 					if unlockNode and unlockNode.ascendancyName and not unlockNode.alloc then
+ 						hiddenByLockedAscendancyNode = true
+ 						break
+ 					end
+ 				end
+ 			end
+ 			if not hiddenByLockedAscendancyNode then
+ 				local dist = node.pathDist or 1000
+ 				for _, leap in ipairs(node.intuitiveLeapLikesAffecting or {}) do
+ 					if leap.alloc then
+ 						dist = math.max(math.min(leap.pathDist or 1000, dist), 1)
+ 					end
+ 				end
+ 				distanceMap[dist] = distanceMap[dist] or {}
+ 				distanceMap[dist][nodeId] = node
+-				node.power.distance = dist
++				if not planning then node.power.distance = dist end
+ 				if (not self.nodePowerMaxDepth) or dist <= self.nodePowerMaxDepth then
+ 					total = total + 1
+ 				end
+ 			end
+ 		end
+ 	end
+ 	for distance, nodes in pairs(distanceMap) do
+ 		t_insert(distanceList, { distance, nodes })
+ 	end
  	distanceMap = nil
  	table.sort(distanceList, function(a, b) return a[1] < b[1] end)
  	-- Count eligible cluster nodes
@@ -27,29 +150,160 @@ index 8587f6070ddd0c0f9f072092c7fe6f5043a8d635..60fd741befbc06e898da0a7b29432676
  		end
  	end
  
-@@ -718,19 +721,16 @@ function CalcsTabClass:PowerBuilder()
+ 	for _, data in ipairs(distanceList) do
+ 		local distance, nodes = data[1], data[2]
+ 		if self.nodePowerMaxDepth and self.nodePowerMaxDepth < distance then
+ 			break
+ 		end
+ 		for nodeId, node in pairs(nodes) do
+ 			if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
+ 				local key = powerCacheKey(self.mainEnv, node)
+ 				if not cache[key] then
+-					cache[key] = calcFunc({ addNodes = { [node] = true } }, useFullDPS)
++					cache[key] = evaluate({ addNodes = { [node] = true } })
+ 				end
+ 				local output = cache[key]
+-				if self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
+-					node.power.singleStat = self:CalculatePowerStat(self.powerStat, output, calcBase)
++				if not planning and self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
++					node.power.singleStat = output.singleStat
+ 					if node.path and not node.ascendancyName then
+ 						newPowerMax.singleStat = m_max(newPowerMax.singleStat, node.power.singleStat)
+ 						if distance <= 1 then
+ 							node.power.pathPower = node.power.singleStat
+ 						elseif node.power.singleStat > 0 and self.build.treeTab:IsPowerReportNode(node) then
+ 							-- The unallocated report only includes nodes with a positive standalone score.
+ 							local pathNodes = { }
+ 							for _, pathNode in pairs(node.path) do
+ 								pathNodes[pathNode] = true
+ 							end
+ 							node.power.pathPowerPending = true
+ 							t_insert(pathQueue, { node = node, override = { addNodes = pathNodes } })
+ 						end
+ 					end
+-				elseif not self.powerStat or not self.powerStat.ignoreForNodes then
+-					node.power.offence, node.power.defence = self:CalculateCombinedOffDefStat(output, calcBase)
++				elseif not planning and (not self.powerStat or not self.powerStat.ignoreForNodes) then
++					node.power.offence, node.power.defence = output.offence, output.defence
+ 					node.power.singleStat = node.power.offence
+ 					if node.path and not node.ascendancyName then
+ 						newPowerMax.offence = m_max(newPowerMax.offence, node.power.offence)
+ 						newPowerMax.defence = m_max(newPowerMax.defence, node.power.defence)
+ 						newPowerMax.offencePerPoint = m_max(newPowerMax.offencePerPoint, node.power.offence / distance)
+ 						newPowerMax.defencePerPoint = m_max(newPowerMax.defencePerPoint, node.power.defence / distance)
+ 					end
+ 				end
+ 			elseif node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
+ 				local key = powerCacheKey(self.mainEnv, node).."_remove"
+ 				if not cache[key] then
+-					cache[key] = calcFunc({ removeNodes = { [node] = true } }, useFullDPS)
++					cache[key] = evaluate({ removeNodes = { [node] = true } })
+ 				end
+ 				local output = cache[key]
+-				if self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
+-					node.power.singleStat = self:CalculatePowerStat(self.powerStat, output, calcBase)
++				if not planning and self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
++					node.power.singleStat = output.singleStat
+ 					if node.depends and self.build.treeTab:IsPowerReportNode(node) then
+ 						node.power.pathPower = node.power.singleStat
+ 						if #node.depends > 1 then
+ 							local pathNodes = { }
+ 							for _, pathNode in pairs(node.depends) do
+ 								pathNodes[pathNode] = true
+ 							end
+ 							node.power.pathPowerPending = true
+ 							t_insert(pathQueue, { node = node, override = { removeNodes = pathNodes } })
+ 						end
+ 					end
+ 				end
+ 			end
+ 			nodeIndex = nodeIndex + 1
+ 			if coroutine.running() and GetTime() - start > powerBuilderFrameBudget then
+-				if self.build.powerBuilderProgressCallback then
++				if not planning and self.build.powerBuilderProgressCallback then
+ 					self.build.powerBuilderProgressCallback(m_floor(nodeIndex/total*100))
+ 				end
+ 				coroutine.yield()
+ 				start = GetTime()
+ 			end
+ 		end
+ 	end
  
  	-- Calculate the impact of every cluster notable
  	-- used for the power report screen
 -	for nodeName, node in pairs(self.build.spec.tree.clusterNodeMap) do
+-		if not node.power then
+-			node.power = {}
 +	for _, node in pairs(self.build.spec.tree.clusterNodeMap) do
- 		if not node.power then
- 			node.power = {}
++		if not planning then
++			node.power = node.power or { }
++			wipeTable(node.power)
  		end
- 		wipeTable(node.power)
+-		wipeTable(node.power)
 -		if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
 +		if useClusterPower and not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[node.id] then
  			if not cache[node.modKey] then
- 				cache[node.modKey] = calcFunc({ addNodes = { [node] = true } }, useFullDPS)
- 			end
+-				cache[node.modKey] = calcFunc({ addNodes = { [node] = true } }, useFullDPS)
+-			end
 -			local output = cache[node.modKey]
 -			if self.powerStat and self.powerStat.stat and not self.powerStat.ignoreForNodes then
 -				node.power.singleStat = self:CalculatePowerStat(self.powerStat, output, calcBase)
--			end
-+			node.power.singleStat = self:CalculatePowerStat(self.powerStat, cache[node.modKey], calcBase)
++				cache[node.modKey] = evaluate({ addNodes = { [node] = true } })
+ 			end
++			if not planning then node.power.singleStat = cache[node.modKey].singleStat end
  			nodeIndex = nodeIndex + 1
  			if coroutine.running() and GetTime() - start > powerBuilderFrameBudget then
- 				if self.build.powerBuilderProgressCallback then
+-				if self.build.powerBuilderProgressCallback then
++				if not planning and self.build.powerBuilderProgressCallback then
+ 					self.build.powerBuilderProgressCallback(m_floor(nodeIndex/total*100))
+ 				end
+ 				coroutine.yield()
+ 				start = GetTime()
+ 			end
+ 		end
+ 	end
+-	self.powerMax = newPowerMax
+-	self.powerBuilderInitialized = true
+-	if pathQueue[1] then
+-		self.pathPowerQueue = { list = pathQueue, calcFunc = calcFunc, calcBase = calcBase, useFullDPS = useFullDPS }
++	if not planning then
++		self.powerMax = newPowerMax
++		self.powerBuilderInitialized = true
++		if pathQueue[1] then
++			self.pathPowerQueue = { list = pathQueue, calcFunc = calcFunc, calcBase = calcBase }
++		end
+ 	end
+ 	-- ConPrintf("Power Build time: %d ms", GetTime() - timer_start)
+ end
+ 
+ -- Calculate the power of allocating (or removing) the whole path to each node queued by PowerBuilder
+ function CalcsTabClass:PathPowerBuilder()
+ 	local queue = self.pathPowerQueue
++	local results
++	if self.evaluateNodePowerBatch and self:nodePowerBatchAvailable() then
++		local items = { }
++		for index, entry in ipairs(queue.list) do items[index] = entry.override end
++		results = self:evaluateNodePowerBatch(items, queue.calcFunc, queue.calcBase, true)
++		if self.powerBuildFlag or self.pathPowerQueue ~= queue then return end
++	end
+ 	local start = GetTime()
+ 	for index, entry in ipairs(queue.list) do
+ 		local power = entry.node.power
+-		power.pathPower = self:CalculatePowerStat(self.powerStat, queue.calcFunc(entry.override, queue.useFullDPS), queue.calcBase)
++		local score = results and results[index] or self:EvaluateNodePowerItem(entry.override, queue.calcFunc, queue.calcBase)
++		power.pathPower = score.singleStat
+ 		power.pathPowerPending = nil
+ 		if coroutine.running() and GetTime() - start > powerBuilderFrameBudget then
+ 			if self.build.powerBuilderProgressCallback then
+ 				self.build.powerBuilderProgressCallback(m_floor(index / #queue.list * 100), true)
+ 			end
+ 			coroutine.yield()
+ 			start = GetTime()
+ 		end
+ 	end
+ 	self.pathPowerQueue = nil
+ end
+ 
 diff --git a/src/Classes/ItemDBControl.lua b/src/Classes/ItemDBControl.lua
 index 47ba6bd35f7ba2b4c8ce2ec126329f359c55a3d5..33e50e264ba15ddce2e05eaa7dcfa947036b87e0 100644
 --- a/src/Classes/ItemDBControl.lua

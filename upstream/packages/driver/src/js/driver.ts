@@ -89,6 +89,7 @@ export type DriverLifecycleCallbacks = {
 
 export class Driver {
   private helpers: HelperPool | undefined;
+  private poe2 = false;
   private readonly requestedHelpers = Number(new URLSearchParams(location.search).get('helpers') ?? 3);
   private readonly eagerHelpers = new URLSearchParams(location.search).get('helperStart') !== 'lazy';
   private readonly nodePowerHelpers = new URLSearchParams(location.search).get('nodePowerHelpers') !== '0';
@@ -181,8 +182,9 @@ export class Driver {
       this.brokerWorker = brokerWorker;
       this.observeWorker(brokerWorker, "broker");
       this.broker = Comlink.wrap<AsyncBroker>(brokerWorker);
-      const poe1Helpers = fileSystemConfig.game !== "poe2";
-      if (poe1Helpers) {
+      this.poe2 = fileSystemConfig.game === "poe2";
+      const poe1Helpers = !this.poe2;
+      if (poe1Helpers || this.nodePowerHelpers) {
         this.helpers = new HelperPool(
           () => new HelperWorker(),
           (id, port) => this.broker!.attachHelper(id, Comlink.transfer(port, [port]),
@@ -251,7 +253,7 @@ export class Driver {
           !poe1Helpers || new URLSearchParams(location.search).get('tooltipCache') === 'off' ? -1
             : new URLSearchParams(location.search).get('tooltipCache') === 'calculator' ? 0 : 1,
           new URLSearchParams(location.search).get('textWidthCache') !== 'off',
-          poe1Helpers && this.nodePowerHelpers,
+          this.nodePowerHelpers,
           poe1Helpers && new URLSearchParams(location.search).get('itemComparisons') !== '0',
         ),
       ]);
@@ -300,7 +302,7 @@ export class Driver {
       this.driverWorker?.getRuntimeProfile(reset), this.broker?.getFilesystemProfile(),
     ]);
     return { ...runtime, filesystem, helpers: this.helpers
-      ? { ...this.helpers.profile(), startPolicy: this.eagerHelpers ? 'eager' : 'on-demand' } : undefined };
+      ? { ...this.helpers.profile(), startPolicy: this.eagerHelpers && !this.poe2 ? 'eager' : 'on-demand' } : undefined };
   }
 
   async markPayloadReady() {
@@ -325,7 +327,7 @@ export class Driver {
       navigator.hardwareConcurrency >= 6 && (memory === undefined || memory >= 8) && !mobile;
     if (eligible) {
       const count = Math.min(requested, 3, navigator.hardwareConcurrency - 2);
-      if (this.eagerHelpers) {
+      if (this.eagerHelpers && !this.poe2) {
         // Announce eligible capacity while eager boot is in progress. Jobs wait
         // for that boot and retain the existing serial fallback on failure.
         const capacity = this.helpers?.prepare(count) ?? 0;
