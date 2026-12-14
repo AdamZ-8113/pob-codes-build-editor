@@ -6,10 +6,34 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { poe2SourcePath, validatePoe2BackportHistory, validatePoe2Pin } from "../../games/poe2/pack.mjs";
 
-const pin = JSON.parse(await readFile(new URL("../../games/poe2/source-pin.json", import.meta.url), "utf8"));
+const release = JSON.parse(await readFile(new URL("../../games/poe2/source-pin.json", import.meta.url), "utf8"));
+
+test("the stable PoE2 release pins an unmodified tree with no beta backports", () => {
+  assert.equal(release.branch, "master");
+  assert.deepEqual(validatePoe2Pin(release), []);
+  assert.ok(poe2SourcePath(release).endsWith("source-poe2-" + release.revision.slice(0, 12)));
+  for (const mismatch of [
+    { branch: "beta" }, { branch: "dev" }, { backports: pin.backports },
+    { revision: "HEAD" }, { tree: "bad" }, { version: "0.26.0-beta" },
+  ]) assert.throws(() => validatePoe2Pin({ ...release, ...mismatch }), /Invalid PoB2/);
+});
+
+// Synthetic beta pin keeps the independent backport checks runnable on stable releases.
+const pin = {
+  ...release,
+  branch: "beta",
+  backports: {
+    base: "1".repeat(40), devRevision: "2".repeat(40), mergedTree: "8".repeat(40),
+    pullRequests: [
+      { number: 11, revision: "3".repeat(40), mergedTree: "4".repeat(40) },
+      { number: 12, revision: "5".repeat(40), mergedTree: "6".repeat(40) },
+      { number: 13, revision: "7".repeat(40), mergedTree: "8".repeat(40) },
+    ],
+  },
+};
 
 test("PoE2 backports bind each reviewed head and intermediate tree", () => {
-  assert.deepEqual(validatePoe2Pin(pin).map(pr => pr.number), [2715, 2709, 2710]);
+  assert.deepEqual(validatePoe2Pin(pin).map(pr => pr.number), [11, 12, 13]);
   for (const mutate of [
     value => { value.backports.pullRequests[0].revision = "bad"; },
     value => { value.backports.pullRequests[1].number = value.backports.pullRequests[0].number; },

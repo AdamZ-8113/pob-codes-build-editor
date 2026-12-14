@@ -1,5 +1,5 @@
 diff --git a/src/Classes/CalcsTab.lua b/src/Classes/CalcsTab.lua
-index 8587f6070ddd0c0f9f072092c7fe6f5043a8d635..4b3a62a3cd887f6c0853bcf04b46c66f7104a2f1 100644
+index efeaf34b1d24122279363a187dd8fabedaf3d585..45ad42f76d1143415058c43b3c7e52c7c0ee8834 100644
 --- a/src/Classes/CalcsTab.lua
 +++ b/src/Classes/CalcsTab.lua
 @@ -557,214 +557,257 @@ end
@@ -156,7 +156,7 @@ index 8587f6070ddd0c0f9f072092c7fe6f5043a8d635..4b3a62a3cd887f6c0853bcf04b46c66f
  			break
  		end
  		for nodeId, node in pairs(nodes) do
- 			if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] then
+ 			if not node.alloc and node.modKey ~= "" and not self.mainEnv.grantedPassives[nodeId] and not (distance == 1000 and node.ascendancyName) then
  				local key = powerCacheKey(self.mainEnv, node)
  				if not cache[key] then
 -					cache[key] = calcFunc({ addNodes = { [node] = true } }, useFullDPS)
@@ -387,10 +387,10 @@ index 4d485d137b8a838ccf12a6f5ecc3f37dd9fba8fc..2022936458874cc244c9fdfeec6962c8
  		for _, data in ipairs(self.sortOrder) do
  			local aVal = a[data.key]
 diff --git a/src/Classes/ItemsTab.lua b/src/Classes/ItemsTab.lua
-index 8811f1a52b083452c22928092c3201b9d3959e9a..b54fb522b069a8e17d865b56a1771b5e1ed8fd50 100644
+index 592ca564ebcf525ebe5f210c1e470bfb6dd1bcac..954a9804aadc0725af61c795fd35dcd2d0e481ff 100644
 --- a/src/Classes/ItemsTab.lua
 +++ b/src/Classes/ItemsTab.lua
-@@ -4483,45 +4483,49 @@ function ItemsTabClass:AddItemTooltip(tooltip, item, slot, dbMode, maxWidth)
+@@ -4487,45 +4487,49 @@ function ItemsTabClass:AddItemTooltip(tooltip, item, slot, dbMode, maxWidth)
  		-- tooltips only for affected slots" checked, we can just compare that
  		-- one slot
  		if main.slotOnlyTooltips and slot then
@@ -458,7 +458,7 @@ index 8811f1a52b083452c22928092c3201b9d3959e9a..b54fb522b069a8e17d865b56a1771b5e
  				and item.base.type == compareItem.base.type
  				and item.base.subType == compareItem.base.subType
 diff --git a/src/Classes/PassiveTreeView.lua b/src/Classes/PassiveTreeView.lua
-index 128e2ba98caf606e82f1c123941ff2dc133554f1..3f08db3294f538a1f85ec2277df37b62dddf1f64 100644
+index 0290863a85be7286ba3e0f63f132247f9acccdc1..9ad6f90171de27bcb118971af0f71c317385ba62 100644
 --- a/src/Classes/PassiveTreeView.lua
 +++ b/src/Classes/PassiveTreeView.lua
 @@ -170,24 +170,25 @@ function PassiveTreeViewClass:GetCompareNodeColor(node, compareNode, spec, build
@@ -487,7 +487,7 @@ index 128e2ba98caf606e82f1c123941ff2dc133554f1..3f08db3294f538a1f85ec2277df37b62
  				if mOver then
  					-- Record starting coords of mouse drag
  					-- Dragging won't actually commence unless the cursor moves far enough
-@@ -1095,25 +1096,25 @@ function PassiveTreeViewClass:Draw(build, viewPort, inputEvents)
+@@ -1094,25 +1095,25 @@ function PassiveTreeViewClass:Draw(build, viewPort, inputEvents)
  				self:DrawAsset(base, scrX, scrY, scale)
  				SetDrawColor(1, 1, 1);
  			elseif node.type == "Socket" then
@@ -514,7 +514,7 @@ index 128e2ba98caf606e82f1c123941ff2dc133554f1..3f08db3294f538a1f85ec2277df37b62
  			end
  		end
  
-@@ -1387,24 +1388,31 @@ end
+@@ -1386,24 +1387,31 @@ end
  function PassiveTreeViewClass:DrawAsset(data, x, y, scale, isHalf)
  	if not data or not data.found then
  		return
@@ -546,3 +546,24 @@ index 128e2ba98caf606e82f1c123941ff2dc133554f1..3f08db3294f538a1f85ec2277df37b62
  	end
  end
  
+@@ -2223,19 +2231,19 @@ function PassiveTreeViewClass:DrawAllocMode(allocMode, viewPort)
+ 	SetDrawColor(1, 1, 1, 1)
+ 
+ 	SetDrawLayer(nil, 10)
+ end
+ 
+ -- Checks if a node has unlockConstraint and if that node is allocated
+ function PassiveTreeViewClass:checkUnlockConstraints(build, node)
+ 	if unseenPathHover and node.unlockConstraint and node.unlockConstraint.nodes[1] == 5571 then
+ 		return true
+ 	end
+ 	if node.unlockConstraint then
+ 			for _, nodeId in ipairs(node.unlockConstraint.nodes) do
+-				if nodeId and not build.spec.nodes[nodeId]?.alloc then
++				if nodeId and not (build.spec.nodes[nodeId] and build.spec.nodes[nodeId].alloc) then
+ 					return false
+ 				end
+ 			end
+ 	end
+ 	return true
+ end

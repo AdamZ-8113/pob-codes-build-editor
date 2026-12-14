@@ -18,6 +18,7 @@ enum TextureFlags {
 
 typedef struct {
     char *name;
+    const char *alias;
     int width;
     int height;
 } VfsEntry;
@@ -35,6 +36,8 @@ void image_destroy(void) {
 static int compare_vfs(const void *a, const void *b) {
     return strcmp(((const VfsEntry *)a)->name, ((const VfsEntry *)b)->name);
 }
+
+static VfsEntry *lookup_vfs_entry(const char *name);
 
 static int parse_vfs_tsv(void) {
     image_destroy();
@@ -56,6 +59,12 @@ static int parse_vfs_tsv(void) {
             (size_t)length != strlen(line)) { ok = 0; break; }
         *width_text++ = 0;
         *height_text++ = 0;
+        // Optional fourth column points directly to an identical packed image.
+        char *alias = strchr(height_text, '\t');
+        if (alias) {
+            *alias++ = 0;
+            if (!*alias || strchr(alias, '\t')) { ok = 0; break; }
+        }
         char *end_width, *end_height;
         errno = 0;
         long width = strtol(width_text, &end_width, 10);
@@ -70,9 +79,12 @@ static int parse_vfs_tsv(void) {
             st_vfs_entries = entries;
             capacity = next;
         }
-        char *name = strdup(line);
+        size_t name_bytes = strlen(line) + 1;
+        char *name = malloc(name_bytes + (alias ? strlen(alias) + 1 : 0));
         if (!name) { ok = 0; break; }
-        st_vfs_entries[st_vfs_count++] = (VfsEntry){name, (int)width, (int)height};
+        memcpy(name, line, name_bytes);
+        if (alias) strcpy(name + name_bytes, alias);
+        st_vfs_entries[st_vfs_count++] = (VfsEntry){name, alias ? name + name_bytes : NULL, (int)width, (int)height};
     }
     // getline can fail allocation without setting the stream's error flag.
     if (!feof(f) || ferror(f)) ok = 0;
@@ -84,12 +96,19 @@ static int parse_vfs_tsv(void) {
             if (!strcmp(st_vfs_entries[i-1].name, st_vfs_entries[i].name)) ok = 0;
         }
     }
+    for (size_t i = 0; ok && i < st_vfs_count; i++) {
+        VfsEntry *entry = &st_vfs_entries[i];
+        if (entry->alias) {
+            VfsEntry *target = lookup_vfs_entry(entry->alias);
+            if (!target || target->alias || target->width != entry->width || target->height != entry->height) ok = 0;
+        }
+    }
     if (!ok) { image_destroy(); log_error("Invalid or unallocatable .image.tsv"); }
     return ok;
 }
 
 static VfsEntry *lookup_vfs_entry(const char *name) {
-    VfsEntry key = {(char *)name, 0, 0};
+    VfsEntry key = {.name = (char *)name};
     return st_vfs_count ? bsearch(&key, st_vfs_entries, st_vfs_count, sizeof(VfsEntry), compare_vfs) : NULL;
 }
 
@@ -105,7 +124,7 @@ static const char st_image_resources = 0;
 // Intern immutable texture identities in the Lua state's registry. Repeated UI
 // frames may create new userdata, but only a new filename/effective-flags pair
 // allocates another resource ID. The table is reclaimed with the Lua state.
-static int image_resource_id(lua_State *L, const char *filename, int flags, ImageHandle *image) {
+static int image_resource_id(lua_State *L, const char *filename, const VfsEntry *entry, int flags, ImageHandle *image) {
     lua_rawgetp(L, LUA_REGISTRYINDEX, &st_image_resources);
     lua_getfield(L, -1, filename);
     if (lua_isnil(L, -1)) {
@@ -119,7 +138,6 @@ static int image_resource_id(lua_State *L, const char *filename, int flags, Imag
     if (lua_isnil(L, -1)) {
         lua_pop(L, 1);
         lua_newtable(L);
-        VfsEntry *entry = lookup_vfs_entry(filename);
         lua_pushinteger(L, ++st_next_handle); lua_rawseti(L, -2, 1);
         lua_pushinteger(L, entry ? entry->width : 1); lua_rawseti(L, -2, 2);
         lua_pushinteger(L, entry ? entry->height : 1); lua_rawseti(L, -2, 3);
@@ -199,7 +217,9 @@ static int ImageHandle_Load(lua_State *L) {
     }
 
     int previous_handle = image_handle->handle;
-    int is_new = image_resource_id(L, filename, flags, image_handle);
+    const VfsEntry *entry = lookup_vfs_entry(filename);
+    if (entry && entry->alias) filename = entry->alias;
+    int is_new = image_resource_id(L, filename, entry, flags, image_handle);
     // Resource IDs are immutable and retained by the registry. New resources
     // or repurposing an existing handle invalidate retained drawing commands.
     if (is_new || (previous_handle >= 0 && previous_handle != image_handle->handle)) st_generation++;

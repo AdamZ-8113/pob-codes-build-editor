@@ -120,9 +120,13 @@ describe("PoE2 browser performance ports", function()
 
 		local normal = { id = 103, type = "Normal", modKey = "normal", power = { } }
 		tab.build.spec.nodes[normal.id] = normal
+		-- Unreachable ascendancy passives must be skipped in both serial and helper passes.
+		local unreachable = { id = 104, type = "Normal", ascendancyName = "Witch1", modKey = "hidden", power = { } }
+		tab.build.spec.nodes[unreachable.id] = unreachable
 		tab.powerStat = nil
 		run()
 		assert.are.equal(3, #calls)
+		assert.is_nil(unreachable.power.singleStat)
 		assert.are.equal(normal, calls[3].node)
 		assert.is_false(calls[3].useFullDPS)
 		assert.is_true(calls[3].skipEHP)

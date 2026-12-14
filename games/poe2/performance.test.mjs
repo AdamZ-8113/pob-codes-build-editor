@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -57,4 +58,30 @@ test("PoE2 performance overlay checks every pinned source and leaves the checkou
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /[1-9]\d* successes \/ 0 failures \/ 0 errors/);
   }
+});
+
+test("PoE2 shared tree images match the original files and retain all virtual names", async () => {
+  const AdmZip = createRequire(new URL("../../upstream/deno.json", import.meta.url))("adm-zip");
+  const payload = fileURLToPath(new URL("../../.runtime/payload-poe2/", import.meta.url));
+  const manifest = JSON.parse(await readFile(join(payload, "manifest.json"), "utf8"));
+  assert.equal(manifest.sourceRevision, pin.revision);
+  const core = manifest.packages.find(entry => entry.id === "core");
+  const zip = new AdmZip(join(payload, "packages", core.sha256 + ".zip"));
+  assert.match(zip.readAsText("manifest.xml"), /<Version [^>]*branch="master"/);
+  const rows = zip.readAsText(".image.tsv").split("\n").map(line => line.split("\t"));
+  const indexed = new Map(rows.map(([path, ...details]) => [path, details]));
+  const names = new Set(manifest.packages.flatMap(entry => entry.files.map(file => file.path)));
+  let saved = 0;
+  for (const [path, width, height, target] of rows) {
+    if (!target) continue;
+    assert.match(path, /^TreeData\//);
+    assert.match(target, /^TreeData\//);
+    assert.ok(names.has(path) && names.has(target));
+    assert.deepEqual(indexed.get(target), [width, height]);
+    const original = await readFile(join(checkout, "src", path));
+    assert.ok(original.equals(await readFile(join(payload, "root", target))), path);
+    await assert.rejects(readFile(join(payload, "root", path)), { code: "ENOENT" });
+    saved += original.length;
+  }
+  assert.ok(saved > 0, "Expected shared PoE2 tree assets");
 });

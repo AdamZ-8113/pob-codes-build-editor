@@ -30,10 +30,10 @@ index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830
  		local gemQuality = gemInstance.quality
  		if gemQuality > 0
 diff --git a/src/Classes/Item.lua b/src/Classes/Item.lua
-index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb05b912910 100644
+index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91cb4dfe099 100644
 --- a/src/Classes/Item.lua
 +++ b/src/Classes/Item.lua
-@@ -740,42 +740,43 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -758,42 +758,43 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  				fullModName, modTags = line:match("^{ (.-) %- (.-) }$")
  			end
  			if not fullModName then
@@ -78,7 +78,7 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  				linePostfix = " (enchant)"
  			end
  			local possibleLineFlags = fullModName:gsub("Vaal Unique", "Mutated"):match("(.*)Modifier.*")
-@@ -1455,25 +1456,25 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1484,25 +1485,25 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  				local disabledRuneLines = { }
  				for _, modLine in ipairs(self.runeModLines) do
  					if modLine.disabled then
@@ -105,7 +105,7 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  						return aVal > bVal
  					end
  				end
-@@ -1687,37 +1688,37 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1716,37 +1717,37 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  			modLine.order = uniqueModStatOrder.exact[exactLine]
  				or uniqueModStatOrder.normalised[normaliseModLine(modLine.line)]
  		end
@@ -145,7 +145,7 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  						if mod.extra and not grantsSkill then
  							local line = mod.line:lower()
  							grantsSkill = line:match("^grants skill:")
-@@ -1749,26 +1750,28 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1778,26 +1779,28 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  								mod.valueScalar = (mod.valueScalar or 1) + (modMagnitudeMod.quality / 100)
  							end
  						end
@@ -174,7 +174,7 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  			end
  		end
  	end
-@@ -1909,25 +1912,25 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
+@@ -1938,25 +1941,25 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
  	-- Score candidates for matching implicits, levels, and attributes, keeping all that tie for the best score
  	local bestBases, bestScore = { }
  	for _, base in ipairs(self.baseCandidates) do
@@ -201,7 +201,7 @@ index daf763cafed0c1a5f6989f4bd1b84df327de6487..d3f620754902aeaffe6ee79ddf689fb0
  		end
  	end
  	if #bestBases == 1 or not bestBases[1].weapon or not next(reportedWeaponStats) then
-@@ -2130,26 +2133,26 @@ function ItemClass:BuildRaw()
+@@ -2159,26 +2162,26 @@ function ItemClass:BuildRaw()
  		for _, versionName in ipairs(self.versionList) do
  			t_insert(rawLines, "Version: " .. versionName)
  		end
@@ -356,10 +356,10 @@ index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee
  	local spec, skillSet, itemSet = M.ResolveSelection(build, selection)
  	local root = {
 diff --git a/src/Modules/CalcOffence.lua b/src/Modules/CalcOffence.lua
-index 0b75559fbb0282b45182f5ee4f9e3f217dfaecb5..7d4a4b08687c674c9ee4d5dabe11d86498c9106f 100644
+index 135828ef01d7b9990002bf3ff122c6283d0eab18..45d1418da1a7a00bcb7223b5bc3d5e5da6f76dab 100644
 --- a/src/Modules/CalcOffence.lua
 +++ b/src/Modules/CalcOffence.lua
-@@ -5527,25 +5527,25 @@ function calcs.offence(env, actor, activeSkill)
+@@ -5545,25 +5545,25 @@ function calcs.offence(env, actor, activeSkill)
  							t_insert(breakdownDPS, s_format("= %.1f", baseVal))
  						end
  					end
@@ -380,17 +380,17 @@ index 0b75559fbb0282b45182f5ee4f9e3f217dfaecb5..7d4a4b08687c674c9ee4d5dabe11d864
  		---@param defaultDamageTypes table
  		local function calcDamagingAilmentOutputs(ailment, ailmentDamageType, defaultDamageTypes)
  
- 			if not canDeal[ailmentDamageType] then
+ 			if not canDealDamageOverTime or not canDeal[ailmentDamageType] then
  				return
  			end
  
  			if (output[ailment .. "ChanceOnHit"] + output[ailment .. "ChanceOnCrit"] + (output[ailmentDamageType .. ailment .. "Chance"] or 0)) <= 0 then
  				return
 diff --git a/src/Modules/ModParser.lua b/src/Modules/ModParser.lua
-index 564b2d12eb2011ebca0083edbb2ceb8d0e315787..86cbecae605e4af85ef3733b8f397aa3bf21ee69 100644
+index 9261becea1b77de6c12f6ec79e50570fcac3d8f8..01235b1ef3b547bb034e3e427dff6ab0611a4e4d 100644
 --- a/src/Modules/ModParser.lua
 +++ b/src/Modules/ModParser.lua
-@@ -6166,25 +6166,25 @@ local specialModList = {
+@@ -6188,25 +6188,25 @@ local specialModList = {
  	["focus has (%d+)%% increased cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", num, { type = "Condition", var = "Focused" }) } end,
  	["focus has (%d+)%% reduced cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", -num, { type = "Condition", var = "Focused" }) } end,
  	["(%d+)%% more frozen legion and general's cry cooldown recovery rate"] = function(num) return { mod("CooldownRecovery", "MORE", num, { type = "SkillName", skillNameList = { "Frozen Legion", "General's Cry" }, includeTransfigured = true }) } end,

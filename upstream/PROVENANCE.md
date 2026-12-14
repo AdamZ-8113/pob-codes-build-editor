@@ -1,8 +1,13 @@
 # Vendored pob-web runtime
 
-The same browser driver hosts the [Path of Building 2 beta](../games/poe2/README.md).
+The same browser driver hosts the [Path of Building 2 release](../games/poe2/README.md).
 Its [source pin](../games/poe2/source-pin.json), [upstream license](../games/poe2/LICENSE.md)
 and [performance patch review](../games/poe2/performance.md) belong to the PoE2 payload.
+For repeated PoE2 tree images, the [packer](packages/packer/src/pack.ts)
+keeps every virtual filename and points identical image bytes at one member
+of the same generation. The [driver](packages/driver/src/c/image.c) accepts a
+direct image alias only when its target exists with matching dimensions.
+The original three-column image index remains valid.
 
 Source: <https://github.com/atty303/pob-web>
 
@@ -375,7 +380,7 @@ complete tree-family principles, not its per-file schema or source pin:
 
 | Desktop field | Meaning relative to production packaging |
 | --- | --- |
-| `sourceRevision` | Independent desktop beta source SHA, with PR identity recorded in preparation provenance |
+| `sourceRevision` | Independent desktop release SHA, with any beta backports recorded in preparation provenance |
 | package `id` | Core, complete tree version (including Ruthless/alternate), or reviewed Timeless archive identity |
 | package `startup` | Source-derived boot requirement (`core` and PoB's declared latest tree); schema 1 reads as eager |
 | `sha256`, `bytes`, `uncompressedBytes` | Compressed archive content hash and compressed/expanded sizes |

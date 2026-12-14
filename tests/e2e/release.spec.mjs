@@ -548,6 +548,7 @@ test("PoE2 opens and exports a build with the 1.0 tree", async ({ page }) => {
   await page.evaluate(code => window.__DESKTOP_POB__.loadBuildFromCode(code), poe2OneTreeCode);
   const exported = decode(await page.evaluate(() => window.__DESKTOP_POB__.getBuildCode()));
   expect(exported).toMatch(/<Spec\s[^>]*\btreeVersion="1_0"/);
+  expect(exported).toMatch(/<PlayerStat\b(?=[^>]*\bstat="sharedGuardAbsorb")(?=[^>]*\bvalue="456(?:\.0+)?")/);
   expect(exported).toMatch(/<Build\s[^>]*\bclassName="Witch"/);
 });
 
