@@ -148,14 +148,14 @@ from a warm Windows run. Sharing large intermediate runtime archives is deferred
 ## Deployment boundary
 
 One candidate contains one shared shell and both games. Each immutable
-generation carries PoE1 under `payload/` and the pinned PoE2 beta with backports under
+generation carries PoE1 under `payload/` and the pinned PoE2 release under
 `payload-poe2/`. The version 3 release record binds both payloads, the
 shared WASM binaries and the license files. The private operator must
 support that record before the first two-game release. Its independent
 editor release command below promotes both games together. Deploy the
 website build-link changes separately after the editor is live.
 
-For a beta refresh or local verification, see the [PoE2 guide](../games/poe2/README.md).
+For a PoE2 refresh or local verification, see the [PoE2 guide](../games/poe2/README.md).
 
 For an authorized release, the private operator's normal entry point is:
 

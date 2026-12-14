@@ -187,7 +187,7 @@ static void test_image_resource_reuse(void) {
     // This fixture lives only in the executable's in-memory Emscripten FS.
     FILE *manifest = fopen(".image.tsv", "w");
     CHECK(manifest != NULL);
-    fputs("icon-a.png\t32\t48\nicon-b.png\t80\t96\n", manifest);
+    fputs("icon-a.png\t32\t48\nicon-b.png\t80\t96\nalias.png\t32\t48\ticon-a.png\n", manifest);
     fclose(manifest);
     EM_ASM({
         Module.imageCalls = [];
@@ -207,6 +207,9 @@ static void test_image_resource_reuse(void) {
         "local a = NewImageHandle(); a:Load('icon-a.png')\n"
         "local original = resourceId(a); assert(original == 1)\n"
         "w,h = a:ImageSize(); assert(w == 32 and h == 48)\n"
+        "local alias = NewImageHandle(); alias:Load('alias.png')\n"
+        "assert(resourceId(alias) == original)\n"
+        "w,h = alias:ImageSize(); assert(w == 32 and h == 48)\n"
         "local b = NewImageHandle(); b:Load('icon-a.png','ASYNC')\n"
         "assert(a ~= b and resourceId(b) == original)\n"
         "local flags = {{'MIPMAP'}, {'MIPMAP','CLAMP'}, {}, {'CLAMP'},\n"
@@ -263,7 +266,9 @@ static void test_image_index_bounds(void) {
     luaL_openlibs(L);
     CHECK(luaL_dostring(L, "local a=NewImageHandle(); a:Load('image-2048.png'); local w,h=a:ImageSize(); assert(w==2049 and h==48)") == LUA_OK);
     CHECK(luaL_dostring(L, "local a=NewImageHandle(); a:Load(string.rep('x',1500)..'.png'); local w,h=a:ImageSize(); assert(w==30 and h==40)") == LUA_OK);
-    const char *bad[] = {"bad\t12\n", "bad\t-1\t2\n", "bad\tx\t2\n", "bad\t1\t2\nbad\t1\t2\n"};
+    const char *bad[] = {"bad\t12\n", "bad\t-1\t2\n", "bad\tx\t2\n", "bad\t1\t2\nbad\t1\t2\n",
+        "a\t1\t2\t\n", "a\t1\t2\tmissing\n", "a\t1\t2\ta\n", "a\t1\t2\tb\nb\t1\t3\n",
+        "a\t1\t2\tb\nb\t1\t2\tc\nc\t1\t2\n", "a\t1\t2\tb\tc\nb\t1\t2\n"};
     for (size_t i = 0; i < sizeof(bad)/sizeof(bad[0]); i++) {
         f = fopen(".image.tsv", "w"); fputs(bad[i], f); fclose(f);
         CHECK(!image_init(L));
@@ -374,7 +379,7 @@ static void test_translated_draw_cache(void) {
     CHECK(strstr(get_draw_profile(), "\"allocatedBytes\":0}}") != NULL);
     FILE *manifest = fopen(".image.tsv", "w");
     CHECK(manifest != NULL);
-    fputs("icon-a.png\t32\t48\nicon-b.png\t80\t96\n", manifest);
+    fputs("icon-a.png\t32\t48\nicon-b.png\t80\t96\nalias.png\t32\t48\ticon-a.png\n", manifest);
     fclose(manifest);
     CHECK(image_init(L));
     EM_ASM({ Module.imageLoad = () => {}; });

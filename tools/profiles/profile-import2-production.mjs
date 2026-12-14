@@ -171,7 +171,7 @@ try {
   assert.match(await legacy.locator("#status").textContent(), /legacy payload is unavailable/i);
   await legacy.close();
 
-  // An isolated read-only launch exercises the deployed beta and its static
+  // An isolated read-only launch exercises the deployed PoE2 release and its static
   // assets without creating a build on the live API.
   const poe2Page = await context.newPage();
   const poe2Requests = [];

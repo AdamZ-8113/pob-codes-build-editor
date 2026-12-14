@@ -14,7 +14,7 @@ implementation.
   immutable release generation.
 - Path of Building Community for Path of Exile 2 comes from
   [PathOfBuildingCommunity/PathOfBuilding-PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2).
-  The [beta source pin](games/poe2/source-pin.json) identifies the exact revision
+  The [PoE2 source pin](games/poe2/source-pin.json) identifies the exact revision
   and [license](games/poe2/LICENSE.md) shipped with each generation. The bundled
   Lua libraries include sha2.lua, copyright 2018-2022 Egor Skriptunoff, and
   LuaSocket, copyright 2004-2022 Diego Nehab, both under the MIT license.

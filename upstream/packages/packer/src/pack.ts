@@ -82,6 +82,7 @@ await zstd.init();
 
 const zip = new AdmZip();
 const imageIndex: string[] = [];
+const sharedTreeImages = new Map<string, string>();
 const imageAssets: { path: string; bytes: number; sha256: string }[] = [];
 const basePath = `${repoDir}/src`;
 const imageRoot = `${payloadDir}/${poe2 ? "root.next" : "root"}`;
@@ -96,8 +97,16 @@ async function writeImageAsset(path: string, content: Uint8Array<ArrayBuffer>) {
 async function addImage(relPath: string, content: Uint8Array<ArrayBuffer>) {
   const dimensions = relPath.endsWith(".dds.zst") ? ddsSize(content) : imageDimensionsFromData(content);
   if (!dimensions) throw new Error(`Unsupported or invalid image: ${relPath}`);
-  imageIndex.push(`${relPath}\t${dimensions.width}\t${dimensions.height}`);
+  // Keep every Lua-facing name and dimension. Only the stored bytes are shared.
+  let alias: string | undefined;
+  if (poe2 && relPath.startsWith("TreeData/") && content.byteLength <= STATIC_ASSET_LIMIT) {
+    const digest = await sha256(content);
+    alias = sharedTreeImages.get(digest);
+    if (!alias) sharedTreeImages.set(digest, relPath);
+  }
+  imageIndex.push([relPath, dimensions.width, dimensions.height, ...(alias ? [alias] : [])].join("\t"));
   zip.addFile(relPath, Buffer.alloc(0));
+  if (alias) return;
   if (!stage) {
     await ensureDir(dirname(`${imageRoot}/${relPath}`));
     if (poe2 && content.byteLength > STATIC_ASSET_LIMIT) {
@@ -246,10 +255,10 @@ const manifest = (await Deno.readTextFile(`${repoDir}/manifest.xml`)).replace(
       throw new Error("PoB manifest Version is missing its version number");
     }
     if (poe2 && (number[1] ?? number[2]) !== pin.version) throw new Error("Unexpected PoB2 manifest version");
-    // Keep the upstream version and mark the payload as an installed beta.
+    // Keep the upstream version and mark the payload as installed.
     // PoB then uses /app/user for saves and leaves developer mode disabled.
     const preserved = attributes.replace(/\s+(?:platform|branch)\s*=\s*(?:"[^"]*"|'[^']*')/g, "").trim();
-    return `<Version ${preserved} platform="win32" branch="beta" />`;
+    return `<Version ${preserved} platform="win32" branch="${poe2 ? pin.branch : "beta"}" />`;
   },
 );
 if (versionElements !== 1) throw new Error(`Expected one PoB manifest Version element, found ${versionElements}`);

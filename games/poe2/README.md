@@ -1,16 +1,11 @@
 # Browser PoB for Path of Exile 2
 
-The editor runs the official community PoB2 beta
+The editor runs the [December 14, 2026 PoB2 0.26.0 release](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.26.0)
 in the same WASM driver and fullscreen viewport as PoE1. The [pin](source-pin.json)
-records the [December 11, 2026 beta](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/commit/bdce84afd83e0f3d88dfa2f64c3bc3fca13c0c90) (`0.25.0`),
-including the 1.0 passive tree and native PoB Codes sharing,
-the assembled Git tree, and the [license](LICENSE.md). The reviewed
-[PoB2 PR #2715](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2715)
-fixes Master at Arms Warband choices. Reviewed PRs
-[#2709](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2709)
-and [#2710](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/pull/2710)
-add support for specific 1.0 passive mechanics and wording. Their pinned source
-and each assembled tree are recorded until the changes land upstream.
+records the tagged commit, Git tree, [license](LICENSE.md) and compatibility patch.
+This release includes the 1.0 base items, modifiers and skills. It incorporates
+the previously bundled changes for Master at Arms Warband choices, capped
+scaling and passive wording (upstream PRs #2715, #2709 and #2710).
 The [performance review](performance.md) records which PoE1 changes apply.
 The PoE1 in-game UI patch set is specific to its own payload.
 
@@ -35,11 +30,15 @@ provides both behaviors.
 
 ## Build and refresh
 
-The [browser compatibility patch](browser-compat.patch) translates the beta's
+The [browser compatibility patch](browser-compat.patch) translates PoB2's
 optional indexing, `continue`, compound subtraction and pipe lambda to the
 Lua syntax supported by the shared WASM interpreter. Large DDS textures are
 served in parts of up to 16 MiB and decoded from their original bytes. All
-six upstream tree versions ship. The payload provenance records the image
+six upstream tree versions ship. Tree images with identical SHA-256 hashes
+share one physical asset within the same generation. An optional fourth
+column in `.image.tsv` maps duplicate names directly to that asset. Each
+original name remains present in its tree package, with its original dimensions.
+Split textures keep their own parts. The payload provenance records the image
 and part hashes that the release verifier checks.
 
 Use the [local setup](../../README.md#local-setup) once for both games.
@@ -47,19 +46,22 @@ Use the [local setup](../../README.md#local-setup) once for both games.
 The generated PoE2 payload lives in `.runtime/payload-poe2/`. On the
 development server, open the usual editor at `http://127.0.0.1:3010/`.
 
-To update the beta, resolve the official repository's `refs/heads/beta` and
-`refs/heads/dev`. Review the commits since their merge base and pin both revisions,
-the merge base and the assembled tree. If carrying unmerged pull requests,
-pin each head and assembled tree. For a multi-commit pull request, record its
-complete linear commit list in `commits`, oldest first, ending at the pinned
-head. For a pull request based on an earlier development revision, record that
-revision as `baseRevision`. The packer checks every parent, verifies that an
-older base is an ancestor of pinned dev, and checks each resulting merge tree.
-Missing history, an unlisted commit, or a changed tree stops the build.
-Verify the beta manifest and upstream
-license bytes, then review each retained patch against the assembled source.
-The packer keeps the beta manifest and marks it as an installed beta so PoB
-uses its normal save directory and keeps developer mode disabled.
+For a stable release, resolve the upstream `v<version>` tag to a commit and
+tree. Pin those identities, `branch: "master"`, the numeric version and the
+release timestamp. Omit `backports` for a stable release. The packer verifies
+the tag on first fetch, then checks the commit, clean tree, license and manifest
+version on preparation. The browser marks that version as an installed release
+so PoB uses its regular save directory and keeps developer mode disabled.
+Review both checked patches against the new source. In particular, verify
+that new Lua syntax works with the shared interpreter and that delegated
+calculations use the same node eligibility rules as upstream.
+
+When testing an upstream beta with backports, pin the beta and dev revisions,
+their merge base and the assembled tree. Pin each additional PR head and
+assembled tree. For a multi-commit PR, record its complete linear commit list
+in `commits`, oldest first. For an older base, record `baseRevision`.
+The packer verifies every parent, the base's ancestry and each merge tree.
+
 Repack, rebuild the native driver when its sources change, and exercise
 a PoE2 build from the selector and a link. Check its export in PoB2, both
 games' storage, switching, fullscreen and About. Build and verify the
@@ -77,6 +79,6 @@ the preceding generation for sessions already open.
 The [public test build](smoke-fixture.mjs) is a level 57 Witch with Fireball
 at level 10, an equipped life ring and the Spell Damage node next to the
 Witch start. The fixture has 789 Life,
-43.335 average hit, 7% critical strike chance, 35 mana cost, and 36.1125 hit
+48.685 average hit, 7% critical strike chance, 35 mana cost, and 40.570833 hit
 DPS. The release browser test opens, exports and reimports the build, then
 checks the XML download and sharing action.
