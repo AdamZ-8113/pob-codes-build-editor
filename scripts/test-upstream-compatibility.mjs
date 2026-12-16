@@ -11,7 +11,7 @@ import { parseDriftPatch, transformDriftPatch } from './build/drift-patch.mjs';
 export const compatibilitySpecs = Object.freeze([
   'TestPowerReport', 'TestItemDBControl', 'TestGemSocketQuality', 'TestTriggers',
   'TestItemMods', 'TestSkills', 'TestImport', 'TestGemSelectControl',
-  'TestItemListControl', 'TestCompareBuySimilar',
+  'TestItemListControl', 'TestCompareBuySimilar', 'TestDefence', 'TestRadiusJewelStatDiff',
 ]);
 export function selectCompatibilitySpecs(names) {
   assert.ok(names.length && new Set(names).size === names.length && names.every(name => compatibilitySpecs.includes(name)), 'Nonempty, known, unique spec selection');

@@ -4,5 +4,5 @@ import { compatibilitySpecs, selectCompatibilitySpecs } from '../../scripts/test
 
 test('upstream compatibility cannot pass with empty, unknown or duplicated specs', () => {
   for (const selection of [[], ['missing'], ['TestPowerReport','TestPowerReport']]) assert.throws(() => selectCompatibilitySpecs(selection));
-  assert.equal(selectCompatibilitySpecs([...compatibilitySpecs]).length, 10);
+  assert.equal(selectCompatibilitySpecs([...compatibilitySpecs]).length, 12);
 });

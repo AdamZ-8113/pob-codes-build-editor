@@ -10,7 +10,7 @@ Update this document whenever that ledger changes.
 
 - Repository: [PathOfBuildingCommunity/PathOfBuilding](https://github.com/PathOfBuildingCommunity/PathOfBuilding)
 - Branch: `dev`
-- Revision: `5606cc64fa9f15694e69001a52b90aa968d01a86` (PoB 2.69.0)
+- Revision: `55021d35f0c4c60a34a5abc3408966fe219a4174` (PoB 2.69.1)
 
 An upstream PR remains bundled at its recorded head until the pinned base is
 updated to include it or the overlay is deliberately removed. GitHub merge
@@ -41,7 +41,11 @@ The exact archived diffs for #10360, #10372 and #10313 no longer apply
 independently to this newer base; their `conflictResolutionBase` values bind the
 reviewed semantic resolutions to this pin and expire on the next source change.
 
-The 2.69.0 rebase keeps the editor's compact loadout and item controls alongside
+PoB 2.69.1 supplies the secondary minion Energy Shield fix previously carried
+by the editor. It also handles missing jewel radii and caps inverted elemental
+resistance at 100% before penetration.
+
+The editor keeps its compact loadout and item controls alongside
 upstream's checkbox images, dropdown strike-through and item-list icons. The
 Viscera database uses the same responsive dimensions as the other databases.
 The unified modifier editor uses the upstream slot-aware comparison when it
