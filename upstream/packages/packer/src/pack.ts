@@ -99,7 +99,10 @@ async function addImage(relPath: string, content: Uint8Array<ArrayBuffer>) {
   if (!dimensions) throw new Error(`Unsupported or invalid image: ${relPath}`);
   // Keep every Lua-facing name and dimension. Only the stored bytes are shared.
   let alias: string | undefined;
-  if (poe2 && relPath.startsWith("TreeData/") && content.byteLength <= STATIC_ASSET_LIMIT) {
+  // PoE1's jewel atlases also have direct static consumers. Limit sharing
+  // there to the large backgrounds and mastery effects loaded by the driver.
+  const shareable = poe2 || /\/(?:ascendancy-background|mastery-active-effect)-\d+\.png$/.test(relPath);
+  if (shareable && relPath.startsWith("TreeData/") && content.byteLength <= STATIC_ASSET_LIMIT) {
     const digest = await sha256(content);
     alias = sharedTreeImages.get(digest);
     if (!alias) sharedTreeImages.set(digest, relPath);
