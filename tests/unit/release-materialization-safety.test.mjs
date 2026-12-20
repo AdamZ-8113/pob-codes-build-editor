@@ -7,9 +7,21 @@ import {
   GENERATION_CONTRACT_INPUTS,
   GENERATION_SHELL_ROOTS,
   releaseFingerprint,
+  treeImageAliases,
 } from "../../scripts/release/materialize-import2.mjs";
 import { materializeImport2Disabled } from "../../scripts/release/materialize-import2-disabled.mjs";
 import { verifyImport2Release } from "../../scripts/release/verify-import2-release.mjs";
+
+test("release omits only direct tree image duplicates with matching dimensions", () => {
+  const original = "TreeData/3_29/mastery-active-effect-3.png";
+  const alias = "TreeData/3_30/mastery-active-effect-3.png";
+  const row = alias + "\t1024\t512\t" + original;
+  const index = original + "\t1024\t512\n" + row + "\nTreeData/3_30/jewel-3.png\t32\t32";
+  assert.deepEqual([...treeImageAliases(index)], [alias]);
+  assert.throws(() => treeImageAliases(row), /Invalid tree image alias/);
+  assert.throws(() => treeImageAliases(index.replace("1024", "512")), /Invalid tree image alias/);
+  assert.throws(() => treeImageAliases(index + "\nTreeData/other.png\t1024\t512\t" + alias), /Invalid tree image alias/);
+});
 
 const config = Object.freeze({
   basePath: "/browserpob",
