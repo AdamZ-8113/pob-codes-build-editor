@@ -1,12 +1,27 @@
 import { publicConfig } from "../../scripts/lib/public-config.mjs";
 const basePath = publicConfig().basePath;
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { deflateSync, inflateSync } from "node:zlib";
 import { createReleaseDiagnostics } from "./release-diagnostics.mjs";
 import { watchWorkerStacks } from "./worker-stacks.mjs";
 import { checkPoe2Export, poe2OneTreeCode, poe2PassiveScalingCode, poe2SmokeCode, poe2WarbandCode } from "../../games/poe2/smoke-fixture.mjs";
+
+// A new context alone shares Chromium's GPU process across tests. Repeated
+// editor loads can exhaust WebGL2 before later cases start. Keep the full
+// navigation, persistence and game-switch sequence inside each browser.
+const test = base.extend({
+  context: async ({ playwright, browserName, headless, channel, baseURL, viewport, serviceWorkers }, use) => {
+    const browser = await playwright[browserName].launch({ headless, channel });
+    try {
+      const context = await browser.newContext({ baseURL, viewport, serviceWorkers });
+      await use(context);
+    } finally {
+      await browser.close();
+    }
+  },
+});
 
 const origin = "http://127.0.0.1:3011";
 const fixture = (await readFile(new URL("../../fixtures/guided import parity desktop 329.txt", import.meta.url), "utf8")).trim();
