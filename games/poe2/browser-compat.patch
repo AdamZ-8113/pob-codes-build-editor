@@ -1,3 +1,34 @@
+diff --git a/src/Classes/CompareBuySimilar.lua b/src/Classes/CompareBuySimilar.lua
+index 264eb54bdc6a17c7f9b96f9b13fbf78a64690eab..acb8d0cae75340381017f17ddd45434b8030b8cc 100644
+--- a/src/Classes/CompareBuySimilar.lua
++++ b/src/Classes/CompareBuySimilar.lua
+@@ -66,25 +66,25 @@ local function buildURL(item, slotName, controls, modEntries, defenceEntries, is
+ 			}
+ 		},
+ 	}
+ 	local queryFilters = {}
+ 
+ 	if isUnique then
+ 		-- Search by unique name
+ 		-- Strip "Foulborn" prefix from unique name for trade search
+ 		local tradeName = (item.title or item.name):gsub("^Foulborn%s+", "")
+ 		-- only strip a trailing numeric identifier to avoid e.g. including
+ 		-- timeless jewel ids or other numbers appended to the item name.
+ 		tradeName = tradeName:gsub("%s+$", "")
+-		tradeName = (tradeName:match("^(.-)%s+%d+$") or tradeName)?.:lower()
++		tradeName = (tradeName:match("^(.-)%s+%d+$") or tradeName):lower()
+ 		-- verify the name since the trade site will error on an invalid name
+ 		for _, dbUnique in pairs(main.uniqueDB.list) do
+ 			if tradeName:find(dbUnique.title:lower(), 1, true) then
+ 				queryTable.name = dbUnique.title
+ 				break
+ 			end
+ 		end
+ 		queryTable.type = item.baseName
+ 		-- If item is Foulborn, add the foulborn_item filter
+ 		if item.foulborn then
+ 			queryFilters.misc_filters = queryFilters.misc_filters or { filters = {} }
+ 			queryFilters.misc_filters.filters.foulborn_item = { option = "true" }
 diff --git a/src/Classes/GemTooltip.lua b/src/Classes/GemTooltip.lua
 index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830beb04f1e 100644
 --- a/src/Classes/GemTooltip.lua
@@ -30,10 +61,37 @@ index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830
  		local gemQuality = gemInstance.quality
  		if gemQuality > 0
 diff --git a/src/Classes/Item.lua b/src/Classes/Item.lua
-index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91cb4dfe099 100644
+index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b466e2226e 100644
 --- a/src/Classes/Item.lua
 +++ b/src/Classes/Item.lua
-@@ -758,42 +758,43 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -104,25 +104,25 @@ local lineFlags = {
+ 	["custom"] = true,
+ 	["disabled"] = true,
+ 	["enchant"] = true,
+ 	["fractured"] = true,
+ 	["implicit"] = true,
+ 	["desecrated"] = true,
+ 	["mutated"] = true,
+ 	["rune"] = true,
+ 	["unscalable"] = true,
+ 	["prefix"] = true,
+ 	["suffix"] = true,
+ }
+-const affixFlags = itemLib.affixFlags
++local affixFlags = itemLib.affixFlags
+ 
+ local function baseHasImplicitLine(item, line)
+ 	for _, base in ipairs(item.baseCandidates or { item.base }) do
+ 		for implicitLine in (base.implicit or ""):gmatch("[^\n]+") do
+ 			if implicitLine:match("^Grants Skill:") and (implicitLine == line or line:match("^" .. implicitLine:gsub("%(%d+%-%d+%)", "%%d+") .. "$")) then
+ 				return true
+ 			end
+ 		end
+ 	end
+ 	return false
+ end
+ 
+@@ -775,42 +775,43 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  				fullModName, modTags = line:match("^{ (.-) %- (.-) }$")
  			end
  			if not fullModName then
@@ -78,7 +136,7 @@ index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91c
  				linePostfix = " (enchant)"
  			end
  			local possibleLineFlags = fullModName:gsub("Vaal Unique", "Mutated"):match("(.*)Modifier.*")
-@@ -1484,25 +1485,25 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1510,25 +1511,25 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  				local disabledRuneLines = { }
  				for _, modLine in ipairs(self.runeModLines) do
  					if modLine.disabled then
@@ -105,7 +163,7 @@ index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91c
  						return aVal > bVal
  					end
  				end
-@@ -1716,37 +1717,37 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1742,37 +1743,37 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  			modLine.order = uniqueModStatOrder.exact[exactLine]
  				or uniqueModStatOrder.normalised[normaliseModLine(modLine.line)]
  		end
@@ -145,7 +203,7 @@ index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91c
  						if mod.extra and not grantsSkill then
  							local line = mod.line:lower()
  							grantsSkill = line:match("^grants skill:")
-@@ -1778,26 +1779,28 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1804,26 +1805,28 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  								mod.valueScalar = (mod.valueScalar or 1) + (modMagnitudeMod.quality / 100)
  							end
  						end
@@ -174,7 +232,7 @@ index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91c
  			end
  		end
  	end
-@@ -1938,25 +1941,25 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
+@@ -1966,25 +1969,25 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
  	-- Score candidates for matching implicits, levels, and attributes, keeping all that tie for the best score
  	local bestBases, bestScore = { }
  	for _, base in ipairs(self.baseCandidates) do
@@ -201,7 +259,7 @@ index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91c
  		end
  	end
  	if #bestBases == 1 or not bestBases[1].weapon or not next(reportedWeaponStats) then
-@@ -2159,26 +2162,26 @@ function ItemClass:BuildRaw()
+@@ -2194,26 +2197,26 @@ function ItemClass:BuildRaw()
  		for _, versionName in ipairs(self.versionList) do
  			t_insert(rawLines, "Version: " .. versionName)
  		end
@@ -230,6 +288,37 @@ index 352c2b2bd09ec659848b7ccf036fbe88f125fc1b..93298e77722cc09a7933b8ddd209e91c
  			t_insert(rawLines, "Variant: " .. variantName)
  		end
  		if self:HasIndependentVariants() then
+diff --git a/src/Classes/PassiveSpec.lua b/src/Classes/PassiveSpec.lua
+index 4c49763b3dadd8630b6355202d648e7a705fbf10..1007d6bcc7ac2f84f7ef765a507ce503d1763a57 100644
+--- a/src/Classes/PassiveSpec.lua
++++ b/src/Classes/PassiveSpec.lua
+@@ -1576,25 +1576,25 @@ function PassiveSpecClass:BuildNodePathsToRootNodes(roots)
+ 		local nodePath = node.path
+ 		for i = 1, #linked do
+ 			local other = linked[i]
+ 			local weight = other.alloc and 0 or 1
+ 			local distViaNode = nodeDist + weight
+ 			local otherDist = other.pathDist or math.huge
+ 			local preferNormalRoot = distViaNode == otherDist and (node.pathRoot.allocMode or 0) == 0 and other.pathRoot and (other.pathRoot.allocMode or 0) ~= 0
+ 
+ 			-- validate if the other node have unlockConstraints met
+ 			local canPath = true
+ 			if other.unlockConstraint then
+ 				for _, nodeId in ipairs(other.unlockConstraint.nodes) do
+-					if not self.nodes[nodeId]?.alloc then
++					if not (self.nodes[nodeId] and self.nodes[nodeId].alloc) then
+ 						canPath = false
+ 						break
+ 					end
+ 				end
+ 			end
+ 
+ 			if (distViaNode < otherDist or preferNormalRoot)
+ 				and node.type ~= "Mastery" and other.type ~= "ClassStart" and other.type ~= "AscendClassStart" and (not other.alloc or self:CanPathThroughAllocMode(node.allocMode or 0, other)) and (node.ascendancyName == other.ascendancyName or (nodeDist == 0 and not other.ascendancyName)) and canPath
+ 				and (not other.variantRequirement or other.variantRequirement.effectId and self:IsNodeVariantVisible(other)) then
+ 				-- if this node is free, push it to the front so that it can shorten paths
+ 				if weight == 0 then
+ 					qStart = qStart - 1
 diff --git a/src/Classes/Tooltip.lua b/src/Classes/Tooltip.lua
 index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689d5bdcfbe 100644
 --- a/src/Classes/Tooltip.lua
@@ -262,10 +351,10 @@ index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689
  					if font ~= nil or lineSize then
  						local line = 1
 diff --git a/src/Modules/BuildExportPoE2.lua b/src/Modules/BuildExportPoE2.lua
-index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee399d36ae 100644
+index e590d7ef742651ede870c5e4e9e693c175769312..4880a4a9f70409c8e1838193f19ecff4c52744af 100644
 --- a/src/Modules/BuildExportPoE2.lua
 +++ b/src/Modules/BuildExportPoE2.lua
-@@ -135,53 +135,54 @@ local function buildSkills(skillSet)
+@@ -141,53 +141,54 @@ local function buildSkills(skillSet)
  	if not skillSet or not skillSet.socketGroupList then return out end
  	for _, group in ipairs(skillSet.socketGroupList) do
  		if group.enabled ~= false and group.gemList and #group.gemList > 0 then
@@ -324,7 +413,7 @@ index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee
  local function stripBraces(s)
  	if not s then return "" end
  	return (s:gsub("[{}]", ""))
-@@ -263,27 +264,27 @@ end
+@@ -269,27 +270,27 @@ end
  
  function M.GetLoadouts(build)
  	local out = {}
@@ -356,10 +445,47 @@ index 4294e5420aaafb61a02d2b86912736e3b0a2abf6..1d0858e69a321dca0525757cc9061cee
  	local spec, skillSet, itemSet = M.ResolveSelection(build, selection)
  	local root = {
 diff --git a/src/Modules/CalcOffence.lua b/src/Modules/CalcOffence.lua
-index 135828ef01d7b9990002bf3ff122c6283d0eab18..45d1418da1a7a00bcb7223b5bc3d5e5da6f76dab 100644
+index 04aafdc506c5b318ca2b380c2af5f9f6a14a980a..c3718f978d76e892b01b047a9e2eee93391764bf 100644
 --- a/src/Modules/CalcOffence.lua
 +++ b/src/Modules/CalcOffence.lua
-@@ -5545,25 +5545,25 @@ function calcs.offence(env, actor, activeSkill)
+@@ -2363,32 +2363,32 @@ function calcs.offence(env, actor, activeSkill)
+ 			output.ActiveEarthquakeLimit = m_floor(baseLimit + additionalLimit)
+ 			if breakdown then
+ 				breakdown.ActiveEarthquakeLimit = {
+ 					s_format("%g ^8(base limit)", baseLimit),
+ 					s_format("+ %g ^8(additional limit)", additionalLimit),
+ 					s_format("= %d", output.ActiveEarthquakeLimit),
+ 				}
+ 			end
+ 		end
+ 	end
+ 
+ 	if skillModList:Sum("BASE", skillCfg, "CorruptedBlood") > 0 then
+-		const base = skillModList:Sum("BASE", skillCfg, "CorruptedBlood")
+-		const inc, more = calcLib.mods(skillModList, skillCfg, "CorruptedBlood")
++		local base = skillModList:Sum("BASE", skillCfg, "CorruptedBlood")
++		local inc, more = calcLib.mods(skillModList, skillCfg, "CorruptedBlood")
+ 		output.CorruptedBlood = base * inc * more
+-		const multiplyByPower = skillModList:Flag(skillCfg, "CorruptedBloodMultiplyByMonsterPower")
++		local multiplyByPower = skillModList:Flag(skillCfg, "CorruptedBloodMultiplyByMonsterPower")
+ 		local monsterPower
+ 		if multiplyByPower then
+ 			monsterPower = skillModList:Override(skillCfg, "MonsterPower") or skillModList:Sum("BASE", skillCfg, "MonsterPower")
+-			output.CorruptedBlood *= monsterPower
++			output.CorruptedBlood = output.CorruptedBlood * monsterPower
+ 		end
+ 		if breakdown then
+ 			breakdown.CorruptedBlood = { }
+ 			breakdown.multiChain(breakdown.CorruptedBlood, {
+ 				base = { "%.2f ^8(base)", base },
+ 				{ "%.2f ^8(increased/reduced corrupted blood)", inc },
+ 				{ "%.2f ^8(more/less corrupted blood)", more },
+ 				{ "%d ^8(multiplied by monster power)", monsterPower },
+ 				total = s_format("= %.2f", output.CorruptedBlood),
+ 			})
+ 		end
+ 	end
+@@ -5663,25 +5663,25 @@ function calcs.offence(env, actor, activeSkill)
  							t_insert(breakdownDPS, s_format("= %.1f", baseVal))
  						end
  					end
@@ -387,16 +513,16 @@ index 135828ef01d7b9990002bf3ff122c6283d0eab18..45d1418da1a7a00bcb7223b5bc3d5e5d
  			if (output[ailment .. "ChanceOnHit"] + output[ailment .. "ChanceOnCrit"] + (output[ailmentDamageType .. ailment .. "Chance"] or 0)) <= 0 then
  				return
 diff --git a/src/Modules/ModParser.lua b/src/Modules/ModParser.lua
-index 9261becea1b77de6c12f6ec79e50570fcac3d8f8..01235b1ef3b547bb034e3e427dff6ab0611a4e4d 100644
+index c90167e1043bd390d76741b0ea1894d445ff929c..5eabfcea49a78b4f9113a861be20ca191470a208 100644
 --- a/src/Modules/ModParser.lua
 +++ b/src/Modules/ModParser.lua
-@@ -6188,25 +6188,25 @@ local specialModList = {
+@@ -6305,25 +6305,25 @@ local specialModList = {
  	["focus has (%d+)%% increased cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", num, { type = "Condition", var = "Focused" }) } end,
  	["focus has (%d+)%% reduced cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", -num, { type = "Condition", var = "Focused" }) } end,
  	["(%d+)%% more frozen legion and general's cry cooldown recovery rate"] = function(num) return { mod("CooldownRecovery", "MORE", num, { type = "SkillName", skillNameList = { "Frozen Legion", "General's Cry" }, includeTransfigured = true }) } end,
  	["flamethrower, seismic and lightning spire trap have (%d+)%% increased cooldown recovery rate"] = function(num) return { mod("CooldownRecovery", "INC", num, { type = "SkillName", skillNameList = { "Flamethrower Trap", "Seismic Trap", "Lightning Spire Trap" }, includeTransfigured = true }) } end,
  	["flamethrower, seismic and lightning spire trap have %-(%d+) cooldown uses?"] = function(num) return { mod("AdditionalCooldownUses", "BASE", -num, { type = "SkillName", skillNameList = { "Flamethrower Trap", "Seismic Trap",  "Lightning Spire Trap" }, includeTransfigured = true }) } end,
- 	["skills have %+(%d+) to limit"] = function(num) return { mod("AdditionalCooldownUses", "BASE", num) } end,
+ 	["skills have %+(%d+) to limit"] = function(num) return { mod("SkillLimit", "BASE", num) } end,
  	["(%a+) skills have %+(%d+) to limit"] = function(_, skillTypeMaybe, num)
  		local skillTypeMap = {
  			storm = "Storm",
@@ -406,7 +532,7 @@ index 9261becea1b77de6c12f6ec79e50570fcac3d8f8..01235b1ef3b547bb034e3e427dff6ab0
 -		local skillType = SkillType?.[skillTypeMap[skillTypeMaybe]]
 +		local skillType = SkillType and SkillType[skillTypeMap[skillTypeMaybe]]
  		if skillType then
- 			return { mod("AdditionalCooldownUses", "BASE", num, { type = "SkillType", skillType = skillType }) }
+ 			return { mod("SkillLimit", "BASE", num, { type = "SkillType", skillType = skillType }) }
  		else return nil end
  	end,
  	["flameblast starts with (%d+) additional stages"] = function(num) return { mod("Multiplier:FlameblastMinimumStage", "BASE", num, 0, 0, { type = "GlobalEffect", effectType = "Buff", unscalable = true }) } end,

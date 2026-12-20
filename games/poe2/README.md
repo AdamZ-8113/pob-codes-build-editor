@@ -1,11 +1,10 @@
 # Browser PoB for Path of Exile 2
 
-The editor runs the [December 14, 2026 PoB2 0.26.0 release](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.26.0)
+The editor runs the [December 20, 2026 PoB2 0.27.0 release](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.27.0)
 in the same WASM driver and fullscreen viewport as PoE1. The [pin](source-pin.json)
 records the tagged commit, Git tree, [license](LICENSE.md) and compatibility patch.
-This release includes the 1.0 base items, modifiers and skills. It incorporates
-the previously bundled changes for Master at Arms Warband choices, capped
-scaling and passive wording (upstream PRs #2715, #2709 and #2710).
+Quest rewards are now on the passive tree. The release also supports six
+charm slots and updates 1.0 skills, unique items and calculations.
 The [performance review](performance.md) records which PoE1 changes apply.
 The PoE1 in-game UI patch set is specific to its own payload.
 
@@ -31,7 +30,7 @@ provides both behaviors.
 ## Build and refresh
 
 The [browser compatibility patch](browser-compat.patch) translates PoB2's
-optional indexing, `continue`, compound subtraction and pipe lambda to the
+optional indexing, `const`, `continue`, compound assignments and pipe lambda to the
 Lua syntax supported by the shared WASM interpreter. Large DDS textures are
 served in parts of up to 16 MiB and decoded from their original bytes. All
 six upstream tree versions ship. Tree images with identical SHA-256 hashes
@@ -78,7 +77,8 @@ the preceding generation for sessions already open.
 
 The [public test build](smoke-fixture.mjs) is a level 57 Witch with Fireball
 at level 10, an equipped life ring and the Spell Damage node next to the
-Witch start. The fixture has 789 Life,
+Witch start. The fixture has 731 Life,
 48.685 average hit, 7% critical strike chance, 35 mana cost, and 40.570833 hit
-DPS. The release browser test opens, exports and reimports the build, then
+DPS. The 1.0 fixture allocates Candlemass' Essence and has 751 Life.
+The release browser test opens, exports and reimports the build, then
 checks the XML download and sharing action.

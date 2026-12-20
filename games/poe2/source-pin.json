@@ -3,10 +3,10 @@
   "game": "poe2",
   "repository": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git",
   "branch": "master",
-  "revision": "3d6df1a6600976d50131baa5698e606f31e51db5",
-  "tree": "398b1cdfd27b193a86515fbb34bcf76f8f3aa528",
-  "publishedAt": "2026-12-14T08:13:52Z",
-  "version": "0.26.0",
+  "revision": "fe64d19f40608af7595d4a737441c7651aa33e2f",
+  "tree": "48c20d73acb9e0be2b089c2daae40b496db72ab4",
+  "publishedAt": "2026-12-20T08:03:26Z",
+  "version": "0.27.0",
   "licenseSha256": "b61f62cf2b8e301ef2a4a3c5f7de9460fea53327edf9f260b7c746502fc6bf97",
-  "compatibilityPatchSha256": "4189dbbbc9c5a75547d232e5909c5e916ddc3eeeefecd3bf176208378f28a62e"
+  "compatibilityPatchSha256": "95a2ee185a81eff8cfd19f9f6f7fc107517633372d2ab8c0bb33f362520c55ce"
 }
