@@ -210,7 +210,9 @@ test("push/main CI builds, verifies, tests, reverifies and publishes one canonic
   assert.equal(config.timeout, 240_000);
   assert.equal(config.retries, 0);
   assert.equal(config.use.baseURL, "http://127.0.0.1:3011");
-  assert.equal(config.use.channel, undefined);
+  assert.equal(config.use.browserName, "chromium");
+  assert.equal(config.use.channel, "chromium");
+  assert.match(workflow.slice(0, workflow.indexOf("npm run test:e2e:release")), /npx playwright install --with-deps chromium\s*$/m);
   assert.equal(config.use.headless, true);
   assert.equal(config.use.serviceWorkers, "block");
   assert.equal(config.webServer.reuseExistingServer, false);

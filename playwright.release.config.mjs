@@ -18,6 +18,9 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:3011",
     browserName: "chromium",
+    // Use full Chromium headlessly. The headless shell can lose WebGL2
+    // across repeated game switches before the next payload even loads.
+    channel: "chromium",
     headless: true,
     serviceWorkers: "block",
     screenshot: "only-on-failure",

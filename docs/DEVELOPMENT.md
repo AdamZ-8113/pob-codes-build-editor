@@ -187,6 +187,8 @@ source-ledger checks and `npm run pack`; generation does not waive those guards.
   do not automatically run tests. Expand for changed inputs or actual failures.
 
 Install the browser for candidate checks with `npx playwright install chromium`.
+Release tests use full Chromium in headless mode for WebGL2 across repeated
+game switches. A shell-only installation cannot run these checks.
 The standalone harness registry in `tests/browser-harnesses.json` classifies
 every `tests/browser/*.mjs` file as CI or manual and fails if a file is missing,
 duplicated or has no manual exclusion reason. `npm run test:browser` runs the CI
