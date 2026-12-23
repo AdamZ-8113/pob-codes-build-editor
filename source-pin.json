@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "repository": "https://github.com/PathOfBuildingCommunity/PathOfBuilding.git",
   "branch": "dev",
-  "revision": "5606cc64fa9f15694e69001a52b90aa968d01a86",
+  "revision": "55021d35f0c4c60a34a5abc3408966fe219a4174",
   "adapters": {
     "calculationScheduling": {
       "version": 1,
@@ -89,15 +89,15 @@
       ],
       "preparedSourceBlobHashes": {
         "src/Classes/ItemsTab.lua": "90a08be0170db7ddba71b7d2e0a61e77df3f0108",
-        "src/Classes/PassiveSpec.lua": "89dd9e754a10197ab5be67f67f237006b88f743c"
+        "src/Classes/PassiveSpec.lua": "18f952301aa2d2c010f8548dd8f5ca1848717e6e"
       },
       "sourceBlobHashes": {
         "src/Classes/ItemsTab.lua": "fb2127ccf6ae62b4b94f5cf4c9ba97cbce561cf9",
-        "src/Classes/PassiveSpec.lua": "89dd9e754a10197ab5be67f67f237006b88f743c"
+        "src/Classes/PassiveSpec.lua": "18f952301aa2d2c010f8548dd8f5ca1848717e6e"
       },
       "resultBlobHashes": {
         "src/Classes/ItemsTab.lua": "51ae4eac28d7395503be2cebabb142b23376066e",
-        "src/Classes/PassiveSpec.lua": "85c02e72dccf06e82ad0b000611256e0cc3e5860"
+        "src/Classes/PassiveSpec.lua": "cb1cb8c49da8f2bc92da1f7820b3ab2654c9678c"
       }
     },
     "importTabHostCapabilities": {
@@ -205,7 +205,7 @@
       "url": "https://github.com/PathOfBuildingCommunity/PathOfBuilding/pull/10360",
       "base": "16de4b82d57f1c0de6eb40f37143c32d4da36a02",
       "head": "dddd929e190e46af36dd185f842ef53726c1d28a",
-      "conflictResolutionBase": "5606cc64fa9f15694e69001a52b90aa968d01a86",
+      "conflictResolutionBase": "55021d35f0c4c60a34a5abc3408966fe219a4174",
       "patchFile": "patches/upstream/pr-10360.diff",
       "patchSha256": "00992c03ae333f3522eb454ed5e136bb23874427ada365744c02f27a2f00318b",
       "files": [
@@ -249,7 +249,7 @@
       "url": "https://github.com/PathOfBuildingCommunity/PathOfBuilding/pull/10372",
       "base": "16de4b82d57f1c0de6eb40f37143c32d4da36a02",
       "head": "57ddd73ef6ecb13b3d8ec691757220fec72ad155",
-      "conflictResolutionBase": "5606cc64fa9f15694e69001a52b90aa968d01a86",
+      "conflictResolutionBase": "55021d35f0c4c60a34a5abc3408966fe219a4174",
       "patchFile": "patches/upstream/pr-10372.diff",
       "patchSha256": "64b152b3ecab1185446044e2556186ec54723b6ae668b215c026c226b0365537",
       "files": [
@@ -276,7 +276,7 @@
       "url": "https://github.com/PathOfBuildingCommunity/PathOfBuilding/pull/10313",
       "base": "16de4b82d57f1c0de6eb40f37143c32d4da36a02",
       "head": "8117baa510edb1ef125df779814e5ae69b938d52",
-      "conflictResolutionBase": "5606cc64fa9f15694e69001a52b90aa968d01a86",
+      "conflictResolutionBase": "55021d35f0c4c60a34a5abc3408966fe219a4174",
       "patchFile": "patches/upstream/pr-10313.diff",
       "patchSha256": "f41b3a2fae6370b700104a4a6d926c8c5515115d8f6466196f27383347b5a9b7",
       "files": [
@@ -304,7 +304,7 @@
       "id": "power-report-relevance-pruning",
       "applicationStage": "source-composite",
       "patchFile": "patches/power-report-relevance-pruning.patch",
-      "patchSha256": "774aae04c8ac62f27f301012cf365913d8b7e84bb26cc366e3a5af11d01ff6e5",
+      "patchSha256": "1cd28b033731295875f626f957c37217bd75367a7eb30289cf3c64799e5380fd",
       "files": [
         "spec/System/TestPowerReport_spec.lua",
         "src/Classes/CalcsTab.lua",
@@ -334,7 +334,7 @@
         "src/Classes/ModStore.lua": "57f717049bd85f92229d0f3f64f1bad0ed773453",
         "src/Modules/CalcActiveSkill.lua": "49f1b8bd8a14dcbed34ff9125f38c166f05e73b1",
         "src/Modules/CalcMirages.lua": "82b4f3f0a1b5d4cad696c80de9897fe10faa4070",
-        "src/Modules/CalcPerform.lua": "c1dc551a8570e9648fff402d117293062963f8df",
+        "src/Modules/CalcPerform.lua": "a2a4570e68ebbb6f50c4bc418be9de3e540ff43d",
         "src/Modules/CalcRelevance.lua": null,
         "src/Modules/CalcSetup.lua": "4bd1e41b65f41fb620216646b881f33f2a394245",
         "src/Modules/CalcTriggers.lua": "25a701c352a59b204048f616dcfa74d3a0c08cff",
@@ -349,7 +349,7 @@
         "src/Classes/ModStore.lua": "03314691982e53ff992d55c6ee6043ae5b1957a8",
         "src/Modules/CalcActiveSkill.lua": "dd95742b9cc33d5fe2c858a63158772160bc432a",
         "src/Modules/CalcMirages.lua": "43a9f2a1eb75c061d335305bda8496567786e7f2",
-        "src/Modules/CalcPerform.lua": "397c0ecc63e1a1a5e072e0a752766ca3ee3bafc7",
+        "src/Modules/CalcPerform.lua": "f29d7d28e65bc1b2d2add3f79dc0019779918963",
         "src/Modules/CalcRelevance.lua": "bbff6c0891bdef6529fb131b6082639fbe8ef804",
         "src/Modules/CalcSetup.lua": "d4d8784f7cc10f1e08dc63e7ed68fd853a3b4fc2",
         "src/Modules/CalcTriggers.lua": "9baaa4437b39d69fe302228799855b65f457db7b",
@@ -362,7 +362,7 @@
       "id": "power-report-environment-reuse",
       "applicationStage": "source-composite",
       "patchFile": "patches/power-report-env-reuse.patch",
-      "patchSha256": "f8a8cd914d7c1432fdc78f83b8dc5580dc2a72522bddf45c2f1ac9feb10ae250",
+      "patchSha256": "f998d2d0533d3c7923cf9068a2c034205eee0c3883a799def49163bb6ce9665f",
       "files": [
         "spec/System/TestPowerReport_spec.lua",
         "src/Classes/CalcsTab.lua",
@@ -376,7 +376,7 @@
       "sourceBlobHashes": {
         "spec/System/TestPowerReport_spec.lua": "dca0ceec430ca0245183c4775b6d6c86177ebd2e",
         "src/Classes/CalcsTab.lua": "5221d30b8e530a549d97f0fcb861755a8aacfc4b",
-        "src/Modules/CalcPerform.lua": "397c0ecc63e1a1a5e072e0a752766ca3ee3bafc7",
+        "src/Modules/CalcPerform.lua": "f29d7d28e65bc1b2d2add3f79dc0019779918963",
         "src/Modules/CalcRelevance.lua": "bbff6c0891bdef6529fb131b6082639fbe8ef804",
         "src/Modules/CalcSetup.lua": "d4d8784f7cc10f1e08dc63e7ed68fd853a3b4fc2",
         "src/Modules/CalcSetupReuse.lua": null,
@@ -385,7 +385,7 @@
       "resultBlobHashes": {
         "spec/System/TestPowerReport_spec.lua": "96eba7096806bd348cdc15cf92bbb6e2fc2fde77",
         "src/Classes/CalcsTab.lua": "43f1adc2fa36fd456192741423748d56ce97778b",
-        "src/Modules/CalcPerform.lua": "997d256c46fe43f8411990b6d68a601c8436e34e",
+        "src/Modules/CalcPerform.lua": "aaaf83ad0e728dbb6882a803ca7fd23ca8f19381",
         "src/Modules/CalcRelevance.lua": "33afd6822026480ed5044aa337d3f8c88fe609ab",
         "src/Modules/CalcSetup.lua": "c72d6e5c66c51ade4af6fb5f1cd94db8182ad592",
         "src/Modules/CalcSetupReuse.lua": "d0c828859c89e7e9d12ca9e3a5daa4ec874293b5",
@@ -536,10 +536,10 @@
   ],
   "compositePatch": {
     "patchFile": "patches/pob-pr-composite.patch",
-    "patchSha256": "c1e6983c4444e7f411224cb9d57eae7c1370a5235fad71e3e738f406833671ff",
-    "baseRevision": "5606cc64fa9f15694e69001a52b90aa968d01a86",
+    "patchSha256": "d7b5cd3fe56f8ecfdb30cf4eb49d4a5834f2c5cdd8527cad3a0807e673fc8bc5",
+    "baseRevision": "55021d35f0c4c60a34a5abc3408966fe219a4174",
     "upstreamBase": "16de4b82d57f1c0de6eb40f37143c32d4da36a02",
-    "resultTree": "7ba807fce2a596a53727d7630d28668598818dcd",
+    "resultTree": "c980ffc7a67a4a94cf572b8176b6a1c7b0c8abc4",
     "files": [
       "spec/System/TestGemSocketQuality_spec.lua",
       "spec/System/TestImport_spec.lua",
@@ -595,7 +595,7 @@
       "spec/System/TestItemListControl_spec.lua": "0362a5f8645f928a0d08467e3663d07aef34ec7e",
       "spec/System/TestItemMods_spec.lua": "aee3016ccfc9ce97f4f29ebd092e8ac817bde7eb",
       "spec/System/TestPowerReport_spec.lua": "96eba7096806bd348cdc15cf92bbb6e2fc2fde77",
-      "spec/System/TestSkills_spec.lua": "c8426237570f3e6c173e266b13d8cfff575df500",
+      "spec/System/TestSkills_spec.lua": "3765a75e82404df775aa5c13f1b0ba57eb972b62",
       "src/Classes/CalcSectionControl.lua": "cbe1bd74b832ead2c16d1aa4cc6664d34c903e0d",
       "src/Classes/CalcsTab.lua": "43f1adc2fa36fd456192741423748d56ce97778b",
       "src/Classes/CheckBoxControl.lua": "b95659d4b44d8c6f90e26442a258b800964c7bb3",
@@ -623,7 +623,7 @@
       "src/Modules/Build.lua": "9f2023c94a0c46b40233b0572cc2e33193d8c7ef",
       "src/Modules/CalcActiveSkill.lua": "dd95742b9cc33d5fe2c858a63158772160bc432a",
       "src/Modules/CalcMirages.lua": "43a9f2a1eb75c061d335305bda8496567786e7f2",
-      "src/Modules/CalcPerform.lua": "997d256c46fe43f8411990b6d68a601c8436e34e",
+      "src/Modules/CalcPerform.lua": "aaaf83ad0e728dbb6882a803ca7fd23ca8f19381",
       "src/Modules/CalcRelevance.lua": "33afd6822026480ed5044aa337d3f8c88fe609ab",
       "src/Modules/CalcSections.lua": "353e55d98065ec315493537078400f3cf6e2a7a6",
       "src/Modules/CalcSetup.lua": "c72d6e5c66c51ade4af6fb5f1cd94db8182ad592",

@@ -685,7 +685,7 @@ index 82b4f3f0a1b5d4cad696c80de9897fe10faa4070..43a9f2a1eb75c061d335305bda849656
  							return GlobalCache.cachedData[env.mode][uuid].ActiveSkill
  						end
 diff --git a/src/Modules/CalcPerform.lua b/src/Modules/CalcPerform.lua
-index c1dc551a8570e9648fff402d117293062963f8df..397c0ecc63e1a1a5e072e0a752766ca3ee3bafc7 100644
+index a2a4570e68ebbb6f50c4bc418be9de3e540ff43d..f29d7d28e65bc1b2d2add3f79dc0019779918963 100644
 --- a/src/Modules/CalcPerform.lua
 +++ b/src/Modules/CalcPerform.lua
 @@ -34,27 +34,27 @@

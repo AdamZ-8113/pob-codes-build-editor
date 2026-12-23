@@ -305,7 +305,7 @@ index 5221d30b8e530a549d97f0fcb861755a8aacfc4b..43f1adc2fa36fd456192741423748d56
  			effectNode.sd[i] = sd
  		end
 diff --git a/src/Modules/CalcPerform.lua b/src/Modules/CalcPerform.lua
-index 397c0ecc63e1a1a5e072e0a752766ca3ee3bafc7..997d256c46fe43f8411990b6d68a601c8436e34e 100644
+index f29d7d28e65bc1b2d2add3f79dc0019779918963..aaaf83ad0e728dbb6882a803ca7fd23ca8f19381 100644
 --- a/src/Modules/CalcPerform.lua
 +++ b/src/Modules/CalcPerform.lua
 @@ -55,24 +55,42 @@

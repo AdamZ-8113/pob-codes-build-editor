@@ -53,7 +53,7 @@ and [#10381](https://github.com/PathOfBuildingCommunity/PathOfBuilding/pull/1038
 at their exact recorded heads. Their individual diffs and SHA-256 values are
 preserved under `../patches/upstream/`; `../patches/pob-pr-composite.patch`
 records the composition onto dev revision
-`5606cc64fa9f15694e69001a52b90aa968d01a86` (PoB 2.69.0), including the semantic resolution
+`55021d35f0c4c60a34a5abc3408966fe219a4174` (PoB 2.69.1), including the semantic resolution
 where #10371 and #10372 both change `ItemDBControl.lua`, and where #10313 is
 applied after #10373, followed by #10381. Those three PRs overlap in
 `CalcsTab.lua` and `TestPowerReport_spec.lua`; the resolution keeps #10373's
@@ -63,8 +63,8 @@ Report patches described below. PR #10360 is recorded through head
 `dddd929e190e46af36dd185f842ef53726c1d28a`, including its always-visible node
 power controls and heat-map-gated Power Report action without metric selection
 enabling the heat map. The composite SHA-256 is
-`c1e6983c4444e7f411224cb9d57eae7c1370a5235fad71e3e738f406833671ff`
-and its result tree is `7ba807fce2a596a53727d7630d28668598818dcd`.
+`d7b5cd3fe56f8ecfdb30cf4eb49d4a5834f2c5cdd8527cad3a0807e673fc8bc5`
+and its result tree is `c980ffc7a67a4a94cf572b8176b6a1c7b0c8abc4`.
 PR #10371 is absorbed by this base; its original diff remains historical.
 The rebase retains new upstream specs alongside local regressions. The catalyst
 regression uses the unified quality control retained by #10360; its underlying
@@ -78,11 +78,10 @@ their recorded PR bases. Their `conflictResolutionBase` ledger fields record tha
 their non-applying contexts were manually resolved in this composite at the
 selected pin; those fields are invalid after any pin movement.
 
-The composite carries two narrow 2.69.0 compatibility fixes. The unique trade
-name is already a string when it is lowercased, so the call uses Lua syntax
-accepted by the browser interpreter. Defensive Life pools initialize Energy
-Shield from the minion and skill being evaluated, including a secondary
-spectre when the selected skill summons no minion.
+PoB 2.69.1 now calculates Energy Shield from the active minion and skill.
+The composite no longer patches that calculation. It keeps the browser Lua
+syntax fix for lowercasing the unique trade name. The upstream 100% inversion
+cap and missing jewel radius guard remain intact in the packaged sources.
 
 The relevance layer observes the new influence-gated skill query through a
 calculation-local view of the configured modifiers. The reuse layer starts

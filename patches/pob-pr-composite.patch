@@ -1465,7 +1465,7 @@ index a98126e57515376b3bbec11aa0d00920c955573b..96eba7096806bd348cdc15cf92bbb6e2
 +	end)
 +end)
 diff --git a/spec/System/TestSkills_spec.lua b/spec/System/TestSkills_spec.lua
-index 8801c593d7e5337fbfbff7823bfc63e1ad154474..c8426237570f3e6c173e266b13d8cfff575df500 100644
+index 9b4d0504dbdbc30bf12975b51e1750532fac283e..3765a75e82404df775aa5c13f1b0ba57eb972b62 100644
 --- a/spec/System/TestSkills_spec.lua
 +++ b/spec/System/TestSkills_spec.lua
 @@ -1,19 +1,136 @@
@@ -10338,7 +10338,7 @@ index 82b4f3f0a1b5d4cad696c80de9897fe10faa4070..43a9f2a1eb75c061d335305bda849656
  							return GlobalCache.cachedData[env.mode][uuid].ActiveSkill
  						end
 diff --git a/src/Modules/CalcPerform.lua b/src/Modules/CalcPerform.lua
-index 2aaa8459a8199ff3a9813b75b1010dcbef7267e0..997d256c46fe43f8411990b6d68a601c8436e34e 100644
+index a2a4570e68ebbb6f50c4bc418be9de3e540ff43d..aaaf83ad0e728dbb6882a803ca7fd23ca8f19381 100644
 --- a/src/Modules/CalcPerform.lua
 +++ b/src/Modules/CalcPerform.lua
 @@ -34,45 +34,63 @@
@@ -10434,35 +10434,6 @@ index 2aaa8459a8199ff3a9813b75b1010dcbef7267e0..997d256c46fe43f8411990b6d68a601c
  	local enemyDB = actor.enemy.modDB
  	---@class Output
  	local output = actor.output
-@@ -1193,26 +1211,26 @@
- local function initMinionModDB(env, activeSkill, output, itemsLoaded)
- 	local modDB = env.modDB
- 	local minion = activeSkill.minion
- 	minion.output = output or { }
- 	minion.modDB.multipliers["Level"] = minion.level
- 	calcs.initModDB(env, minion.modDB)
- 	local baseLife = minion.lifeTable[minion.level] * minion.minionData.life
- 	if minion.hostile then
- 		baseLife = baseLife * (env.data.mapLevelLifeMult[env.enemyLevel] or 1)
- 	end
- 	minion.modDB:NewMod("Life", "BASE", m_floor(baseLife), "Base")
- 	if minion.minionData.energyShield then
--		local esTable = (env.minion.hostile and env.minion.lifeTable) or (env.player.mainSkill.skillFlags.spectre and env.minion.lifeTable) or env.data.monsterAllyLifeTable
--		local baseES = m_floor(esTable[env.minion.level] * minion.minionData.life) * (minion.minionData.energyShield * (data.gameConstants["EnergyShieldRatioOfLife"] / 100))
-+		local esTable = (minion.hostile or activeSkill.skillFlags.spectre) and minion.lifeTable or env.data.monsterAllyLifeTable
-+		local baseES = m_floor(esTable[minion.level] * minion.minionData.life) * (minion.minionData.energyShield * (data.gameConstants["EnergyShieldRatioOfLife"] / 100))
- 		if minion.hostile then
- 			baseES = baseES * (env.data.mapLevelLifeMult[env.enemyLevel] or 1)
- 		end
- 		minion.modDB:NewMod("EnergyShield", "BASE", m_floor(baseES), "Base")
- 	end
- 	minion.modDB:NewMod("Armour", "BASE", round(env.data.monsterArmourTable[minion.level] * (minion.minionData.armour or 1)), "Base")
- 	minion.modDB:NewMod("Evasion", "BASE", round(env.data.monsterEvasionTable[minion.level] * (minion.minionData.evasion or 1)), "Base")
- 	if modDB:Flag(nil, "MinionAccuracyEqualsAccuracy") then
- 		minion.modDB:NewMod("Accuracy", "BASE", calcLib.val(modDB, "Accuracy") + calcLib.val(modDB, "Dex") * (modDB:Override(nil, "DexAccBonusOverride") or data.misc.AccuracyPerDexBase), "Player")
- 	else
- 		minion.modDB:NewMod("CannotBeEvaded", "FLAG", 1, "Minion Attacks always hit")
- 	end
 @@ -1310,41 +1328,45 @@
  	local modDB = env.modDB
  	local enemyDB = env.enemyDB
