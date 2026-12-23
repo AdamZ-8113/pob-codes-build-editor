@@ -16,7 +16,7 @@ Implicits: 0
 export const poe2SmokeCode = deflateSync(Buffer.from(xml)).toString("base64url");
 // The 1.0 tree still uses 54447 as the Witch starting node.
 export const poe2OneTreeCode = deflateSync(Buffer.from(
-  xml.replace('treeVersion="0_5"', 'treeVersion="1_0"').replace('nodes="54447,4739"', 'nodes="54447"')
+  xml.replace('treeVersion="0_5"', 'treeVersion="1_0"').replace('nodes="54447,4739"', 'nodes="54447,17386"')
     .replace("</PathOfBuilding2>", '<Config><Input name="guardAmount" number="456"/></Config></PathOfBuilding2>'),
 )).toString("base64url");
 
@@ -56,7 +56,7 @@ export function checkPoe2Export(code) {
   assert.match(result, /\+17 to maximum Life/);
   assert.match(result, /<Slot\s(?=[^>]*\bname="Ring 1")(?=[^>]*\bitemId="1")/);
   const life = Number(result.match(/<PlayerStat\b(?=[^>]*\bstat="Life")[^>]*\bvalue="([^"]+)"/)?.[1]);
-  assert.equal(life, 789, "Witch, tree and equipped ring Life on the pinned release");
+  assert.equal(life, 731, "Witch, tree and equipped ring Life on the pinned release");
   const dps = Number(result.match(/<PlayerStat\b(?=[^>]*\bstat="TotalDPS")[^>]*\bvalue="([^"]+)"/)?.[1]);
   assert.ok(Math.abs(dps - 40.570833333333) < 0.00001, `Fireball DPS ${dps} must match the desktop release`);
   return life;

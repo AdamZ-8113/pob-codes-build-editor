@@ -3,7 +3,8 @@
 The same browser driver hosts the [Path of Building 2 release](../games/poe2/README.md).
 Its [source pin](../games/poe2/source-pin.json), [upstream license](../games/poe2/LICENSE.md)
 and [performance patch review](../games/poe2/performance.md) belong to the PoE2 payload.
-For repeated PoE2 tree images, the [packer](packages/packer/src/pack.ts)
+For repeated PoE2 tree images and PoE1 ascendancy background and mastery
+effect PNGs, the [packer](packages/packer/src/pack.ts)
 keeps every virtual filename and points identical image bytes at one member
 of the same generation. The [driver](packages/driver/src/c/image.c) accepts a
 direct image alias only when its target exists with matching dimensions.

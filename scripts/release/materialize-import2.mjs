@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { publicConfig, documentRedirects, legacyBasePath } from "../lib/public-config.mjs";
 import { poe2ReleaseIdentity } from "../../games/poe2/release.mjs";
@@ -105,10 +106,39 @@ function run(command, args, cwd = appDir, env = process.env) {
   if (result.error || result.status !== 0) throw new Error(result.error?.message ?? `${command} exited ${result.status}`);
 }
 
+// Old development sessions may still use files that the current image index
+// aliases. Leave the development root intact and omit those copies on release.
+export function treeImageAliases(index) {
+  const images = new Map();
+  for (const line of index.split("\n")) {
+    const [name, width, height, alias] = line.split("\t");
+    if (name.startsWith("TreeData/")) images.set(name, { width, height, alias });
+  }
+  const aliases = new Set();
+  for (const [name, { width, height, alias }] of images) {
+    if (!alias) continue;
+    const target = images.get(alias);
+    if (!target || target.alias || target.width !== width || target.height !== height) {
+      throw new Error('Invalid tree image alias: ' + name);
+    }
+    aliases.add(name);
+  }
+  return aliases;
+}
+
 async function copyPayload(sourceDir, target) {
   const manifest = JSON.parse(await readFile(join(sourceDir, "manifest.json"), "utf8"));
   await mkdir(join(target, "packages"), { recursive: true });
-  await cp(join(sourceDir, "root"), join(target, "root"), { recursive: true, force: true });
+  const root = join(sourceDir, "root");
+  const core = manifest.packages.find(entry => entry.id === "core");
+  const AdmZip = createRequire(join(appDir, "upstream/deno.json"))("adm-zip");
+  const index = new AdmZip(join(sourceDir, "packages", core.sha256 + ".zip")).readAsText(".image.tsv");
+  if (!index) throw new Error("Missing packaged image index");
+  const aliases = treeImageAliases(index);
+  await cp(root, join(target, "root"), {
+    recursive: true,
+    filter: path => !aliases.has(relative(root, path).replaceAll("\\", "/")),
+  });
   for (const entry of manifest.packages) {
     const name = `${entry.sha256}.zip`;
     const source = join(sourceDir, "packages", name);
