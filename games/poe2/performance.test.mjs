@@ -60,7 +60,7 @@ test("PoE2 performance overlay checks every pinned source and leaves the checkou
   }
 });
 
-test("PoE2 shared tree images match the original files and retain all virtual names", async () => {
+async function packedCore() {
   const AdmZip = createRequire(new URL("../../upstream/deno.json", import.meta.url))("adm-zip");
   const payload = fileURLToPath(new URL("../../.runtime/payload-poe2/", import.meta.url));
   const manifest = JSON.parse(await readFile(join(payload, "manifest.json"), "utf8"));
@@ -68,6 +68,22 @@ test("PoE2 shared tree images match the original files and retain all virtual na
   const core = manifest.packages.find(entry => entry.id === "core");
   const zip = new AdmZip(join(payload, "packages", core.sha256 + ".zip"));
   assert.match(zip.readAsText("manifest.xml"), /<Version [^>]*branch="master"/);
+  return { manifest, payload, zip };
+}
+
+test("the packed PoE2 core delegates both node and path calculations to the helper pool", async () => {
+  const { zip } = await packedCore();
+  const path = "Classes/CalcsTab.lua";
+  const packed = zip.readFile(path);
+  const overlay = await applyPoe2Performance(checkout);
+  assert.ok(packed?.equals(overlay.get("src/" + path)), "The release must contain the reviewed calculation patch");
+  const source = packed.toString("utf8");
+  assert.match(source, /self:evaluateNodePowerBatch\(items, calcFunc, calcBase\)/);
+  assert.match(source, /self:evaluateNodePowerBatch\(items, queue\.calcFunc, queue\.calcBase, true\)/);
+});
+
+test("PoE2 shared tree images match the original files and retain all virtual names", async () => {
+  const { manifest, payload, zip } = await packedCore();
   const rows = zip.readAsText(".image.tsv").split("\n").map(line => line.split("\t"));
   const indexed = new Map(rows.map(([path, ...details]) => [path, details]));
   const names = new Set(manifest.packages.flatMap(entry => entry.files.map(file => file.path)));
