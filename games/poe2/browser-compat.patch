@@ -61,7 +61,7 @@ index 0c364c466061aa2defadefcb9a4a9e9d8117869d..33836dece2cb1bb931326a98f2c79830
  		local gemQuality = gemInstance.quality
  		if gemQuality > 0
 diff --git a/src/Classes/Item.lua b/src/Classes/Item.lua
-index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b466e2226e 100644
+index 20ff7d6bc9747c1c7ee6e4a1fb366f72ddb74976..816bffe78ccef1c28bd74c17e84be215904738b2 100644
 --- a/src/Classes/Item.lua
 +++ b/src/Classes/Item.lua
 @@ -104,25 +104,25 @@ local lineFlags = {
@@ -136,7 +136,7 @@ index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b4
  				linePostfix = " (enchant)"
  			end
  			local possibleLineFlags = fullModName:gsub("Vaal Unique", "Mutated"):match("(.*)Modifier.*")
-@@ -1510,25 +1511,25 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1519,25 +1520,25 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  				local disabledRuneLines = { }
  				for _, modLine in ipairs(self.runeModLines) do
  					if modLine.disabled then
@@ -163,7 +163,7 @@ index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b4
  						return aVal > bVal
  					end
  				end
-@@ -1742,37 +1743,37 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1753,37 +1754,37 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  			modLine.order = uniqueModStatOrder.exact[exactLine]
  				or uniqueModStatOrder.normalised[normaliseModLine(modLine.line)]
  		end
@@ -203,7 +203,7 @@ index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b4
  						if mod.extra and not grantsSkill then
  							local line = mod.line:lower()
  							grantsSkill = line:match("^grants skill:")
-@@ -1804,26 +1805,28 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
+@@ -1815,26 +1816,28 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
  								mod.valueScalar = (mod.valueScalar or 1) + (modMagnitudeMod.quality / 100)
  							end
  						end
@@ -232,7 +232,7 @@ index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b4
  			end
  		end
  	end
-@@ -1966,25 +1969,25 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
+@@ -1977,25 +1980,25 @@ function ItemClass:ResolveBaseCandidate(savedBaseId, reportedLevel, reportedAttr
  	-- Score candidates for matching implicits, levels, and attributes, keeping all that tie for the best score
  	local bestBases, bestScore = { }
  	for _, base in ipairs(self.baseCandidates) do
@@ -259,7 +259,7 @@ index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b4
  		end
  	end
  	if #bestBases == 1 or not bestBases[1].weapon or not next(reportedWeaponStats) then
-@@ -2194,26 +2197,26 @@ function ItemClass:BuildRaw()
+@@ -2205,26 +2208,26 @@ function ItemClass:BuildRaw()
  		for _, versionName in ipairs(self.versionList) do
  			t_insert(rawLines, "Version: " .. versionName)
  		end
@@ -289,10 +289,10 @@ index 2af17797fb68ea66f346f844451590d553f5c4f3..9ae008cb426984f38ad825486dbdc4b4
  		end
  		if self:HasIndependentVariants() then
 diff --git a/src/Classes/PassiveSpec.lua b/src/Classes/PassiveSpec.lua
-index 4c49763b3dadd8630b6355202d648e7a705fbf10..1007d6bcc7ac2f84f7ef765a507ce503d1763a57 100644
+index c9a01e65d86dce35404c7c155cc251e7a2420029..c36f29e2f2a5895debfe9354fbc54c50568990ac 100644
 --- a/src/Classes/PassiveSpec.lua
 +++ b/src/Classes/PassiveSpec.lua
-@@ -1576,25 +1576,25 @@ function PassiveSpecClass:BuildNodePathsToRootNodes(roots)
+@@ -1592,25 +1592,25 @@ function PassiveSpecClass:BuildNodePathsToRootNodes(roots)
  		local nodePath = node.path
  		for i = 1, #linked do
  			local other = linked[i]
@@ -320,10 +320,10 @@ index 4c49763b3dadd8630b6355202d648e7a705fbf10..1007d6bcc7ac2f84f7ef765a507ce503
  				if weight == 0 then
  					qStart = qStart - 1
 diff --git a/src/Classes/Tooltip.lua b/src/Classes/Tooltip.lua
-index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689d5bdcfbe 100644
+index 24198605bfe9e62703bb2a3df091d31e63911432..e7889d1f785c2156d9906b26eb6f38c29e61e308 100644
 --- a/src/Classes/Tooltip.lua
 +++ b/src/Classes/Tooltip.lua
-@@ -225,25 +225,25 @@ function TooltipClass:AddBuildPlannerNote(size, text, prefix)
+@@ -258,25 +258,25 @@ function TooltipClass:AddBuildPlannerNote(size, text, prefix)
  				if r and tonumber(r) <= 255 and tonumber(g) <= 255 and tonumber(b) <= 255 then
  					newColour = s_format("^x%02X%02X%02X", tonumber(r), tonumber(g), tonumber(b))
  				end
@@ -350,6 +350,73 @@ index cbd9a4e94ef969b6f4d790f9b73bb59394037a11..1ae7fdb1bfb976c9995d375c7462f689
  					if tag == "s" then lineSize = m_floor(size * 0.75 + 0.5) elseif tag == "m" then lineSize = size elseif tag == "l" then lineSize = m_floor(size * 1.25 + 0.5) end
  					if font ~= nil or lineSize then
  						local line = 1
+diff --git a/src/Modules/BreakdownGraph.lua b/src/Modules/BreakdownGraph.lua
+index 43fe180ebcf1ac0784db3bad207011febc3f09ff..dca3437507c8706490714904586e33c328f8fdac 100644
+--- a/src/Modules/BreakdownGraph.lua
++++ b/src/Modules/BreakdownGraph.lua
+@@ -55,47 +55,47 @@ local function drawDashedLine(x, yStart, yEnd)
+ 	local spacingPxLength = 4
+ 	local y = yStart
+ 	while y < yEnd do
+ 		DrawImage(nil, x, y, 1, dashPxLength)
+ 		y += dashPxLength + spacingPxLength
+ 	end
+ end
+ 
+ local tooltip = new("Tooltip"):Tooltip()
+ 
+ local graphConfigs = {
+ 	armour = {
+-		yCapForStat = |gd| -> gd.maxDR / 100,
++		yCapForStat = function(gd) return gd.maxDR / 100 end,
+ 		func = armourFunc,
+-		xLabel = |v| -> string.format("Hit: %d", v),
+-		yLabel = |v| -> string.format("DR: %d%%", v * 100),
++		xLabel = function(v) return string.format("Hit: %d", v) end,
++		yLabel = function(v) return string.format("DR: %d%%", v * 100) end,
+ 		xLog = true,
+-		xMax = |gd| -> gd.maxHit * 4,
+-		xMin = |gd| -> gd.configHit / 10,
++		xMax = function(gd) return gd.maxHit * 4 end,
++		xMin = function(gd) return gd.configHit / 10 end,
+ 	},
+ 	deflection = {
+-		yCapForStat = |_| -> maxDeflection,
++		yCapForStat = function(_) return maxDeflection end,
+ 		func = deflectionFunc,
+-		xLabel = |v| -> string.format("Enemy Accuracy: %d", v),
+-		yLabel = |v| -> string.format("Def. Chance: %d%%", v * 100),
+-		xMax = |gd| -> gd.configAccuracy * 3,
+-		xMin = |gd| -> gd.configAccuracy / 10,
++		xLabel = function(v) return string.format("Enemy Accuracy: %d", v) end,
++		yLabel = function(v) return string.format("Def. Chance: %d%%", v * 100) end,
++		xMax = function(gd) return gd.configAccuracy * 3 end,
++		xMin = function(gd) return gd.configAccuracy / 10 end,
+ 	},
+ 	evasion = {
+-		yCapForStat = |_| -> maxEvasion,
++		yCapForStat = function(_) return maxEvasion end,
+ 		func = evasionFunc,
+-		xLabel = |v| -> string.format("Enemy Accuracy: %d", v),
+-		yLabel = |v| -> string.format("Dodge Chance: %d%%", v * 100),
+-		xMax = |gd| -> gd.configAccuracy * 3,
+-		xMin = |gd| -> gd.configAccuracy / 10,
++		xLabel = function(v) return string.format("Enemy Accuracy: %d", v) end,
++		yLabel = function(v) return string.format("Dodge Chance: %d%%", v * 100) end,
++		xMax = function(gd) return gd.configAccuracy * 3 end,
++		xMin = function(gd) return gd.configAccuracy / 10 end,
+ 	}
+ }
+ ---@param sectionX number
+ ---@param sectionY number
+ ---@param sectionWidth number
+ ---@param sectionHeight number
+ ---@param graphData ArmourGraphData|EvasionGraphData|DeflectionGraphData
+ function M.DrawGraph(sectionX, sectionY, sectionWidth, sectionHeight, graphData)
+ 	local config
+ 	if graphData.armour then
+ 		config = graphConfigs.armour
+ 	elseif graphData.deflection then
 diff --git a/src/Modules/BuildExportPoE2.lua b/src/Modules/BuildExportPoE2.lua
 index e590d7ef742651ede870c5e4e9e693c175769312..4880a4a9f70409c8e1838193f19ecff4c52744af 100644
 --- a/src/Modules/BuildExportPoE2.lua
@@ -444,11 +511,42 @@ index e590d7ef742651ede870c5e4e9e693c175769312..4880a4a9f70409c8e1838193f19ecff4
  	metadata = metadata or {}
  	local spec, skillSet, itemSet = M.ResolveSelection(build, selection)
  	local root = {
+diff --git a/src/Modules/CalcDefence.lua b/src/Modules/CalcDefence.lua
+index b04061978a109bca561d4d8d4a0cd9121bcbb035..98484311aa86e48fca9f635d278b585e4f6bb1df 100644
+--- a/src/Modules/CalcDefence.lua
++++ b/src/Modules/CalcDefence.lua
+@@ -3916,25 +3916,25 @@ function calcs.buildDefenceEstimations(env, actor)
+ 				t_insert(breakdown[maxHitCurType], "^8from health pools, via damage reductions, to the max hit:")
+ 				t_insert(breakdown[maxHitCurType], s_format("%d ^8(used pool)", fullTaken))
+ 				if round(fullMulti, 2) ~= 1 then
+ 					t_insert(breakdown[maxHitCurType], s_format("/ %.2f ^8(modifiers to damage taken)", fullMulti))
+ 				end
+ 				if enemyDamageMult ~= 1 then
+ 					t_insert(breakdown[maxHitCurType], s_format("/ %.2f ^8(modifiers to enemy damage)", enemyDamageMult))
+ 				end
+ 				t_insert(breakdown[maxHitCurType], s_format("= %.0f ^8maximum survivable enemy damage%s", finalMaxHit, useConversionSmoothing and " (approximate)" or ""))
+ 
+ 				t_insert(breakdown[maxHitCurType], "^8Such a hit would drain the following resources:")
+ 				breakdown[maxHitCurType] = incomingDamageBreakdown(breakdown[maxHitCurType], calcs.reducePoolsByDamage(nil, takenDamages, actor), output)
+-				if breakdown[damageType .. "DamageReduction"]?.graph then
++				if (breakdown[damageType .. "DamageReduction"] and breakdown[damageType .. "DamageReduction"].graph) then
+ 					breakdown[damageType .. "DamageReduction"].graph.maxHit = finalMaxHit
+ 				end
+ 			end
+ 		end
+ 
+ 		-- second minimum used for power calcs, as there are issues using average or minimum
+ 		local minimum = m_huge
+ 		local SecondMinimum = m_huge
+ 		for _, damageType in ipairs(dmgTypeList) do
+ 			if output[damageType.."MaximumHitTaken"] < minimum then
+ 				SecondMinimum = minimum
+ 				minimum = output[damageType.."MaximumHitTaken"]
 diff --git a/src/Modules/CalcOffence.lua b/src/Modules/CalcOffence.lua
-index 04aafdc506c5b318ca2b380c2af5f9f6a14a980a..c3718f978d76e892b01b047a9e2eee93391764bf 100644
+index 3ec99751c0c69783643d0a6888b109553076d305..342d797a4f7eb0657f762733665c980598749815 100644
 --- a/src/Modules/CalcOffence.lua
 +++ b/src/Modules/CalcOffence.lua
-@@ -2363,32 +2363,32 @@ function calcs.offence(env, actor, activeSkill)
+@@ -2372,32 +2372,32 @@ function calcs.offence(env, actor, activeSkill)
  			output.ActiveEarthquakeLimit = m_floor(baseLimit + additionalLimit)
  			if breakdown then
  				breakdown.ActiveEarthquakeLimit = {
@@ -485,7 +583,7 @@ index 04aafdc506c5b318ca2b380c2af5f9f6a14a980a..c3718f978d76e892b01b047a9e2eee93
  			})
  		end
  	end
-@@ -5663,25 +5663,25 @@ function calcs.offence(env, actor, activeSkill)
+@@ -5683,25 +5683,25 @@ function calcs.offence(env, actor, activeSkill)
  							t_insert(breakdownDPS, s_format("= %.1f", baseVal))
  						end
  					end
@@ -513,10 +611,10 @@ index 04aafdc506c5b318ca2b380c2af5f9f6a14a980a..c3718f978d76e892b01b047a9e2eee93
  			if (output[ailment .. "ChanceOnHit"] + output[ailment .. "ChanceOnCrit"] + (output[ailmentDamageType .. ailment .. "Chance"] or 0)) <= 0 then
  				return
 diff --git a/src/Modules/ModParser.lua b/src/Modules/ModParser.lua
-index c90167e1043bd390d76741b0ea1894d445ff929c..5eabfcea49a78b4f9113a861be20ca191470a208 100644
+index d431ef944367b42f640a4699f8797acea770be22..e9671aa98753d2b9ab6b13930a9aff708b9d1bfe 100644
 --- a/src/Modules/ModParser.lua
 +++ b/src/Modules/ModParser.lua
-@@ -6305,25 +6305,25 @@ local specialModList = {
+@@ -6359,25 +6359,25 @@ local specialModList = {
  	["focus has (%d+)%% increased cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", num, { type = "Condition", var = "Focused" }) } end,
  	["focus has (%d+)%% reduced cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", -num, { type = "Condition", var = "Focused" }) } end,
  	["(%d+)%% more frozen legion and general's cry cooldown recovery rate"] = function(num) return { mod("CooldownRecovery", "MORE", num, { type = "SkillName", skillNameList = { "Frozen Legion", "General's Cry" }, includeTransfigured = true }) } end,

@@ -1,10 +1,10 @@
 # Browser PoB for Path of Exile 2
 
-The editor runs the [December 20, 2026 PoB2 0.27.0 release](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.27.0)
+The editor runs the [December 24, 2026 PoB2 0.28.0 release](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.28.0)
 in the same WASM driver and fullscreen viewport as PoE1. The [pin](source-pin.json)
 records the tagged commit, Git tree, [license](LICENSE.md) and compatibility patch.
-Quest rewards are now on the passive tree. The release also supports six
-charm slots and updates 1.0 skills, unique items and calculations.
+The release updates the 1.0.1 passive tree, Full DPS and item-granted skills.
+Eligible heat maps and Power Reports use the shared calculation workers.
 The [performance review](performance.md) records which PoE1 changes apply.
 The PoE1 in-game UI patch set is specific to its own payload.
 
