@@ -1,12 +1,13 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { poe2SourcePath } from "./pack.mjs";
+import { applyPoe2SourcePatch } from "./apply-source-patch.mjs";
 import { applyPoe2Performance } from "./performance.mjs";
 
 const pin = JSON.parse(await readFile(new URL("./source-pin.json", import.meta.url), "utf8"));
@@ -18,23 +19,49 @@ const expectedPaths = [
   "src/Classes/ItemDBControl.lua",
   "src/Classes/ItemsTab.lua",
   "src/Classes/PassiveTreeView.lua",
+  "src/Classes/CompareEntry.lua",
+  "src/Modules/Build.lua",
+  "src/Modules/CalcPassiveReuse.lua",
+  "src/Modules/CalcSetup.lua",
+  "src/Modules/CalcTriggers.lua",
+  "src/Modules/Calcs.lua",
 ];
 
 test("PoE2 performance overlay checks every pinned source and leaves the checkout untouched", async t => {
-  const original = await Promise.all(expectedPaths.map(path => readFile(join(checkout, path))));
+  const added = "src/Modules/CalcPassiveReuse.lua";
+  const existing = expectedPaths.filter(path => path !== added);
+  const original = await Promise.all(existing.map(path => readFile(join(checkout, path))));
   const overlay = await applyPoe2Performance(checkout);
   assert.deepEqual([...overlay.keys()], expectedPaths);
-  assert.deepEqual(await Promise.all(expectedPaths.map(path => readFile(join(checkout, path)))), original);
+  assert.deepEqual(await Promise.all(existing.map(path => readFile(join(checkout, path)))), original);
+  await assert.rejects(readFile(join(checkout, added)), { code: "ENOENT" });
 
   const stage = await mkdtemp(join(tmpdir(), "browser-poe2-performance-"));
   t.after(() => rm(stage, { force: true, recursive: true }));
+  // Docker cannot mount a new file inside a read-only checkout. Stage its
+  // containing directory, preserving every other upstream module.
+  if (process.env.POB2_PERFORMANCE_BUSTED === "1") {
+    await cp(join(checkout, "src/Modules"), join(stage, "src/Modules"), { recursive: true });
+  }
+  for (const [i, path] of existing.entries()) {
+    await mkdir(dirname(join(stage, path)), { recursive: true });
+    await writeFile(join(stage, path), original[i]);
+  }
+  await writeFile(join(stage, added), overlay.get(added));
+  await assert.rejects(applyPoe2Performance(stage), /added file already exists/);
+  await rm(join(stage, added));
+  await writeFile(join(stage, existing[0]), "changed");
+  await assert.rejects(applyPoe2Performance(stage), /source differs from pinned patch/);
+
   for (const [path, bytes] of overlay) {
     const target = join(stage, path);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, bytes);
   }
-  await assert.rejects(applyPoe2Performance(stage), /source differs from pinned patch/);
 
+  const triggerSpec = "spec/System/TestTriggers_spec.lua";
+  const triggers = await applyPoe2SourcePatch(checkout, new URL("./triggers.spec.patch", import.meta.url),
+    "7a51d8ffcd36b5325b986c404920269ede007b07d702b6119e20c3682f0e05f0");
   if (process.env.POB2_PERFORMANCE_BUSTED === "1") {
     const specPath = fileURLToPath(new URL("./performance.spec.lua", import.meta.url));
     const powerReportSpec = "spec/System/TestPowerReport_spec.lua";
@@ -44,12 +71,14 @@ test("PoE2 performance overlay checks every pinned source and leaves the checkou
     const patchedSpecPath = join(stage, powerReportSpec);
     await mkdir(dirname(patchedSpecPath), { recursive: true });
     await writeFile(patchedSpecPath, upstreamSpec);
-    const mounts = [...expectedPaths, powerReportSpec].flatMap(path => ["-v", join(stage, path) + ":/pob/" + path + ":ro"]);
+    await writeFile(join(stage, triggerSpec), triggers.get(triggerSpec));
+    const mounts = [...expectedPaths.filter(path => !path.startsWith("src/Modules/")),
+      "src/Modules", powerReportSpec, triggerSpec].flatMap(path => ["-v", join(stage, path) + ":/pob/" + path + ":ro"]);
     const result = spawnSync("docker", [
       "run", "--rm", "--network", "none", "-v", checkout + ":/pob:ro", ...mounts,
       "-v", specPath + ":/evidence/performance_spec.lua:ro", "--workdir", "/pob",
       "ghcr.io/pathofbuildingcommunity/pathofbuilding-tests:latest",
-      "busted", "--lua=luajit", "../spec/System/TestPowerReport_spec.lua",
+      "busted", "--lua=luajit", "../spec/System/TestPowerReport_spec.lua", "../spec/System/TestTriggers_spec.lua",
       "../spec/System/TestItemDBControl_spec.lua", "../spec/System/TestImportTab_spec.lua",
       "../spec/System/TestImportReimport_spec.lua", "../spec/System/TestItemParse_spec.lua",
       "../spec/System/TestMinionRage_spec.lua", "../spec/System/TestSkillLevelStats_spec.lua",
@@ -83,8 +112,7 @@ test("the packed PoE2 core preserves every performance patch and both worker pat
   const source = zip.readAsText("Classes/CalcsTab.lua");
   assert.match(source, /self:evaluateNodePowerBatch\(items, calcFunc, calcBase\)/);
   assert.match(source, /self:evaluateNodePowerBatch\(items, queue\.calcFunc, queue\.calcBase, true\)/);
-  const setup = "Modules/CalcSetup.lua";
-  assert.ok(zip.readFile(setup)?.equals(await readFile(join(checkout, "src", setup))), setup);
+  assert.match(source, /fullDPSOnly = true, reusePassives = true, prepareMeleeHits = true/);
 });
 
 test("PoE2 shared tree images match the original files and retain all virtual names", async () => {

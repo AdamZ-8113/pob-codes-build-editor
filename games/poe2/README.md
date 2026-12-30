@@ -10,7 +10,8 @@ the spelling of evadable, Spectre Spirit costs, Iron Grip and Iron Will, Rage
 loss and delay, and levels inherited by support-granted skills. They also add
 Commanding Rage's minion attack speed and missing Spectre skills.
 Eligible heat maps and Power Reports use the shared calculation workers.
-The [performance review](performance.md) records which PoE1 changes apply.
+The [performance review](performance.md) covers PoB2 calculation backports,
+cache invalidation and the PoE1 optimizations used by this payload.
 The PoE1 in-game UI patch set is specific to its own payload.
 
 ## Opening and saving builds
