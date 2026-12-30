@@ -183,6 +183,18 @@ describe("PoE2 browser performance ports", function()
 		assert.are.equal(1, localCalls)
 	end)
 
+	it("does not retain a calculation environment through queued path overrides", function()
+		newBuild()
+		local calculate = build.calcsTab:GetMiscCalculator()
+		local override = { addNodes = { } }
+		local first = calculate(override, false, nil, true)
+		-- extraJewelFuncs.actor links the caller's override back to the whole environment.
+		assert.is_nil(override.extraJewelFuncs)
+		assert.is_number(first.Life)
+		assert.are.equal(first.Life, calculate(override, false, nil, true).Life)
+		assert.is_nil(override.extraJewelFuncs)
+	end)
+
 	it("preserves every selectable power metric when unused calculation stages are skipped", function()
 		newBuild()
 		build.skillsTab:PasteSocketGroup("Fireball 10/0  1")

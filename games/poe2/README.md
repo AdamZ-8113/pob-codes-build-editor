@@ -1,9 +1,14 @@
 # Browser PoB for Path of Exile 2
 
-The editor runs the [December 24, 2026 PoB2 0.28.0 release](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.28.0)
-in the same WASM driver and fullscreen viewport as PoE1. The [pin](source-pin.json)
-records the tagged commit, Git tree, [license](LICENSE.md) and compatibility patch.
-The release updates the 1.0.1 passive tree, Full DPS and item-granted skills.
+The editor runs [PoB2 0.28.1](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/commit/60e8e7c4b761f12421c6b883e17cf6fa7a94ab65)
+with [seven subsequent dev commits](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/compare/60e8e7c4b761f12421c6b883e17cf6fa7a94ab65...4ba08639de67463507c46df7a84a7f54c85f2e5c).
+The [pin](source-pin.json) records the release commit, its tree, the ordered
+commits, the final tree, the [license](LICENSE.md) and the compatibility patch.
+The release fixes Enduring Legacy, item imports and skill calculations, and
+reduces memory retention during path calculations. The seven commits correct
+the spelling of evadable, Spectre Spirit costs, Iron Grip and Iron Will, Rage
+loss and delay, and levels inherited by support-granted skills. They also add
+Commanding Rage's minion attack speed and missing Spectre skills.
 Eligible heat maps and Power Reports use the shared calculation workers.
 The [performance review](performance.md) records which PoE1 changes apply.
 The PoE1 in-game UI patch set is specific to its own payload.
@@ -45,15 +50,22 @@ Use the [local setup](../../README.md#local-setup) once for both games.
 The generated PoE2 payload lives in `.runtime/payload-poe2/`. On the
 development server, open the usual editor at `http://127.0.0.1:3010/`.
 
-For a stable release, resolve the upstream `v<version>` tag to a commit and
+For a tagged release, resolve the upstream `v<version>` tag to a commit and
 tree. Pin those identities, `branch: "master"`, the numeric version and the
-release timestamp. Omit `backports` for a stable release. The packer verifies
+release timestamp. Omit `backports` for a tagged release. The packer verifies
 the tag on first fetch, then checks the commit, clean tree, license and manifest
 version on preparation. The browser marks that version as an installed release
 so PoB uses its regular save directory and keeps developer mode disabled.
 Review both checked patches against the new source. In particular, verify
 that new Lua syntax works with the shared interpreter and that delegated
 calculations use the same node eligibility rules as upstream.
+
+For a release commit followed by reviewed linear dev fixes, set
+`backports.base` to the release revision and list every subsequent commit
+in `backports.commits`, oldest first. Set `devRevision` to the last commit
+and `mergedTree` to its tree. The packer fetches that exact revision and
+checks every parent back to the release, both trees and the unchanged manifest.
+This is how 0.28.1 was pinned before a release tag was available.
 
 When testing an upstream beta with backports, pin the beta and dev revisions,
 their merge base and the assembled tree. Pin each additional PR head and

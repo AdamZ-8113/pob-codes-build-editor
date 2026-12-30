@@ -512,9 +512,36 @@ index e590d7ef742651ede870c5e4e9e693c175769312..4880a4a9f70409c8e1838193f19ecff4
  	local spec, skillSet, itemSet = M.ResolveSelection(build, selection)
  	local root = {
 diff --git a/src/Modules/CalcDefence.lua b/src/Modules/CalcDefence.lua
-index b04061978a109bca561d4d8d4a0cd9121bcbb035..98484311aa86e48fca9f635d278b585e4f6bb1df 100644
+index 2110c2c40c1a2efe11ff9a9be3a469ba6a2ad493..92aca99d1b26d8089e5f4ef3d4a8f67b5b5eff66 100644
 --- a/src/Modules/CalcDefence.lua
 +++ b/src/Modules/CalcDefence.lua
+@@ -237,25 +237,25 @@ function calcs.doActorLifeManaSpiritReservation(actor)
+ 			pool.Life.basePercent = activeSkill.skillData.lifeReservationPercent or activeSkill.activeEffect.grantedEffectLevel.lifeReservationPercent or 0
+ 			if activeSkill.skillTypes[SkillType.IsBlasphemy] and activeSkill.activeEffect.srcInstance.supportEffect and activeSkill.activeEffect.srcInstance.supportEffect.isSupporting then
+ 				-- Sadly no better way to get key/val table element count in lua.
+ 				local instances = 0
+ 				for _ in pairs(activeSkill.activeEffect.srcInstance.supportEffect.isSupporting) do
+ 					instances = instances + 1
+ 				end
+ 				for name, values in pairs(pool) do
+ 					values.baseFlat = values.baseFlat + (activeSkill.skillData["blasphemyReservationFlat" .. name] or 0) * instances
+ 				end
+ 			end
+ 			-- No way to match through skill types as they are all generic.
+-			if activeSkill.activeEffect.srcInstance?.nameSpec == "Enduring Legacy" and activeSkill.activeEffect.srcInstance.supportEffect and activeSkill.activeEffect.srcInstance.supportEffect.isSupporting then
++			if activeSkill.activeEffect.srcInstance and activeSkill.activeEffect.srcInstance.nameSpec == "Enduring Legacy" and activeSkill.activeEffect.srcInstance.supportEffect and activeSkill.activeEffect.srcInstance.supportEffect.isSupporting then
+ 				local instances = 0
+ 				for _ in pairs(activeSkill.activeEffect.srcInstance.supportEffect.isSupporting) do
+ 					instances = instances + 1
+ 				end
+ 				for name, values in pairs(pool) do
+ 					values.baseFlat = values.baseFlat + (activeSkill.skillData["enduringLegacyReservationFlat" .. name] or 0) * instances
+ 				end
+ 				-- Supported Banners reserve no Spirit of their own. They follow Enduring Legacy in activeSkillList
+ 				for _, supportedSkill in ipairs(actor.activeSkillList) do
+ 					if activeSkill.activeEffect.srcInstance.supportEffect.isSupporting[supportedSkill.activeEffect.srcInstance] then
+ 						supportedSkill.skillData.spiritReservationFlat = 0
+ 						supportedSkill.skillData.spiritReservationPercent = 0
 @@ -3916,25 +3916,25 @@ function calcs.buildDefenceEstimations(env, actor)
  				t_insert(breakdown[maxHitCurType], "^8from health pools, via damage reductions, to the max hit:")
  				t_insert(breakdown[maxHitCurType], s_format("%d ^8(used pool)", fullTaken))
@@ -611,10 +638,10 @@ index 3ec99751c0c69783643d0a6888b109553076d305..342d797a4f7eb0657f762733665c9805
  			if (output[ailment .. "ChanceOnHit"] + output[ailment .. "ChanceOnCrit"] + (output[ailmentDamageType .. ailment .. "Chance"] or 0)) <= 0 then
  				return
 diff --git a/src/Modules/ModParser.lua b/src/Modules/ModParser.lua
-index d431ef944367b42f640a4699f8797acea770be22..e9671aa98753d2b9ab6b13930a9aff708b9d1bfe 100644
+index ca0b252bca756e657078fb05f5ccd456e592f5a3..74d5d61789ed603320f5407ea12e6515364988e8 100644
 --- a/src/Modules/ModParser.lua
 +++ b/src/Modules/ModParser.lua
-@@ -6359,25 +6359,25 @@ local specialModList = {
+@@ -6362,25 +6362,25 @@ local specialModList = {
  	["focus has (%d+)%% increased cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", num, { type = "Condition", var = "Focused" }) } end,
  	["focus has (%d+)%% reduced cooldown recovery rate"] = function(num) return { mod("FocusCooldownRecovery", "INC", -num, { type = "Condition", var = "Focused" }) } end,
  	["(%d+)%% more frozen legion and general's cry cooldown recovery rate"] = function(num) return { mod("CooldownRecovery", "MORE", num, { type = "SkillName", skillNameList = { "Frozen Legion", "General's Cry" }, includeTransfigured = true }) } end,
