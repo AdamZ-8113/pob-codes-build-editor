@@ -184,7 +184,7 @@ export class ImageRepository {
           holder.textureSource = TextureSource.newImage(image, flags);
         } else {
           const mipStart = performance.now();
-          const { levels, mipmaps } = generateMipMap(image);
+          const { levels, mipmaps } = generateMipMap(image, src);
           const mipMs = performance.now() - mipStart;
           this.profile.mipMs += mipMs;
           this.profile.mipMaxMs = Math.max(this.profile.mipMaxMs, mipMs);
@@ -214,8 +214,41 @@ export class ImageRepository {
   }
 }
 
-function generateMipMap(image: ImageBitmap) {
+// PoE2's straight allocated links have a white center and translucent gold
+// edges. Bilinear scaling to an odd height can sample only that center row.
+// Average the full vertical footprint, weighting color by alpha.
+export function filterConnectorRows(source: ImageData, targetHeight: number) {
+  const { width, height, data } = source;
+  const target = new ImageData(width, targetHeight);
+  const out = target.data;
+  for (let y = 0; y < target.height; y++) {
+    const top = y * height / target.height;
+    const bottom = (y + 1) * height / target.height;
+    for (let x = 0; x < width; x++) {
+      let r = 0, g = 0, b = 0, alpha = 0;
+      for (let row = Math.floor(top); row < bottom; row++) {
+        const index = (row * width + x) * 4;
+        const coverage = Math.min(bottom, row + 1) - Math.max(top, row);
+        const weight = coverage * data[index + 3];
+        alpha += weight;
+        r += weight * data[index];
+        g += weight * data[index + 1];
+        b += weight * data[index + 2];
+      }
+      if (!alpha) continue;
+      const offset = (y * width + x) * 4;
+      out[offset] = r / alpha;
+      out[offset + 1] = g / alpha;
+      out[offset + 2] = b / alpha;
+      out[offset + 3] = alpha / (bottom - top);
+    }
+  }
+  return target;
+}
+
+function generateMipMap(image: ImageBitmap, src: string) {
   const levels = Math.floor(Math.log2(Math.max(image.width, image.height))) + 1;
+  const activeLink = /(?:^|\/)Character(?:Ascendancy|Planned)?_orbit_intermediateactive0\.png$/.test(src);
 
   const canvas = new OffscreenCanvas(image.width, image.height);
   const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -226,10 +259,11 @@ function generateMipMap(image: ImageBitmap) {
   const mipmaps: ImageData[] = [];
 
   for (let i = 0; i < levels; i++) {
-    context.clearRect(0, 0, width, height);
-    context.drawImage(image, 0, 0, image.width, image.height, 0, 0, width, height);
-    const next = context.getImageData(0, 0, width, height);
-    mipmaps.push(next);
+    const sampleHeight = activeLink ? image.height : height;
+    context.clearRect(0, 0, width, sampleHeight);
+    context.drawImage(image, 0, 0, width, sampleHeight);
+    const sample = context.getImageData(0, 0, width, sampleHeight);
+    mipmaps.push(sampleHeight === height ? sample : filterConnectorRows(sample, height));
     width = Math.max(1, width >> 1);
     height = Math.max(1, height >> 1);
   }

@@ -1,7 +1,26 @@
 import { assert, assertEquals, assertNotEquals, assertRejects, assertStrictEquals } from "@std/assert";
-import { ImageRepository, TextureFlags } from "../../src/js/image.ts";
+import { filterConnectorRows, ImageRepository, TextureFlags } from "../../src/js/image.ts";
 
 const flags = TextureFlags.TF_NOMIPMAP;
+
+Deno.test("zoomed-out links retain gold edges and transparency around a white center", () => {
+  const strip = new ImageData(2, 29);
+  for (let y = 0; y < strip.height; y++) {
+    strip.data.set(y === 14 ? [255, 255, 255, 255] : [180, 122, 52, 128], y * 8);
+  }
+  const line = filterConnectorRows(strip, 1);
+  assertEquals([...line.data], [185, 131, 65, 132, 0, 0, 0, 0]);
+  assertEquals([...strip.data.slice(14 * 8, 14 * 8 + 4)], [255, 255, 255, 255]);
+});
+
+Deno.test("partial source rows contribute to both neighboring mip rows", () => {
+  const strip = new ImageData(new Uint8ClampedArray([
+    90, 0, 0, 255,
+    0, 90, 0, 255,
+    0, 0, 90, 255,
+  ]), 1, 3);
+  assertEquals([...filterConnectorRows(strip, 2).data], [60, 30, 0, 255, 0, 30, 60, 255]);
+});
 
 async function withImages(run: (requests: string[], respond: (response: Response) => void) => Promise<void>) {
   const originalFetch = globalThis.fetch;
