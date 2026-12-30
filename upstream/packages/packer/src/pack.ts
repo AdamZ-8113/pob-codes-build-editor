@@ -215,6 +215,12 @@ for (const entry of entries) {
     zip.addFile(newRelPath, Buffer.from(adapted));
   }
 }
+// This checked addition has no upstream directory entry until PoB2 absorbs #3080.
+const passiveReuse = "src/Modules/CalcPassiveReuse.lua";
+if (poe2Overrides.has(passiveReuse)) {
+  zip.addFile(passiveReuse.slice("src/".length), Buffer.from(poe2Overrides.get(passiveReuse)!));
+  poe2Overrides.delete(passiveReuse);
+}
 if (poe2Overrides.size) throw new Error("PoB2 overlay files were not included in the payload");
 // PoB 2.69.0's 3.30 trees declare these same CDN atlases as 3.29 but
 // omit the PNGs. Use the exact matching upstream bytes from the same checkout.

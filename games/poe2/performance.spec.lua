@@ -1,4 +1,69 @@
 describe("PoE2 browser performance ports", function()
+	it("clears the previous build's calculation data before load and Compare", function()
+		newBuild()
+		build.skillsTab:PasteSocketGroup("Spark 20/0  1")
+		runCallback("OnFrame")
+		local xml = build:SaveDB("cache test")
+		local function checkLoad(load)
+			for _, mode in ipairs({ "MAIN", "CALCS", "CALCULATOR" }) do
+				GlobalCache.cachedData[mode].stale = true
+			end
+			load()
+			for _, mode in ipairs({ "MAIN", "CALCS", "CALCULATOR" }) do
+				assert.is_nil(GlobalCache.cachedData[mode].stale, mode)
+			end
+		end
+		checkLoad(function() loadBuildFromXML(xml) end)
+		checkLoad(function() assert.is_true(build.compareTab:ImportBuild(xml, "Copy")) end)
+	end)
+
+	it("reuses passive results and preserves cross-set Full DPS on paths and removals", function()
+		newBuild()
+		build.skillsTab:PasteSocketGroup("Spark 20/0  1")
+		build.skillsTab:PasteSocketGroup("Elemental Weakness 20/0  1")
+		local spark, curse = build.skillsTab.socketGroupList[1], build.skillsTab.socketGroupList[2]
+		spark.set1, spark.set2, spark.set3 = true, false, false
+		curse.set1, curse.set2, curse.set3 = false, true, false
+		spark.includeInFullDPS = true
+		build.mainSocketGroup = 1
+		build.buildFlag = true
+		runCallback("OnFrame")
+		local tab = build.calcsTab
+		assert.is_table(tab.mainEnv.weaponSetEnvs[2])
+		tab.powerStat = { stat = "FullDPS" }
+		local calculate, base = tab:GetMiscCalculator()
+		assert.is_true(base.FullDPS > 0)
+		local fast = tab:CreateNodePowerCalculator(calculate)
+		local effect = build.spec.nodes[37991] -- Curse Effect
+		local speed = build.spec.nodes[4536] -- Quarterstaff Speed
+		local unused = { addNodes = { [speed] = true } }
+		local first = fast(unused)
+		assert.are.equal(base.FullDPS, first.FullDPS)
+		-- Reuse the recorded result, including its original per-skill rows.
+		assert.is_true(rawequal(first.SkillDPS, fast(unused).SkillDPS))
+		for _, override in ipairs({
+			{ addNodes = { [effect] = true } },
+			{ addNodes = { [speed] = true, [effect] = true } },
+		}) do
+			local expected = calculate(override, true, { fullDPSOnly = true })
+			local actual = fast(override)
+			assert.are.equal(expected.FullDPS, actual.FullDPS)
+			assert.are.equal(expected.FullDotDPS, actual.FullDotDPS)
+			assert.same(expected.SkillDPS, actual.SkillDPS)
+		end
+
+		effect.alloc = true
+		effect.allocMode = 2
+		build.spec.allocNodes[effect.id] = effect
+		build.buildFlag = true
+		runCallback("OnFrame")
+		local updated, updatedBase = tab:GetMiscCalculator()
+		local remove = { removeNodes = { [effect] = true } }
+		local expected = updated(remove, true, { fullDPSOnly = true })
+		assert.is_true(updatedBase.FullDPS > expected.FullDPS)
+		assert.are.equal(expected.FullDPS, tab:CreateNodePowerCalculator(updated)(remove).FullDPS)
+	end)
+
 	it("reuses unique slot scores while reevaluating visible slots and effective weapon sets", function()
 		local charm = { name = "Charm", base = { charm = true }, raw = "charm" }
 		local item = { name = "Ring", base = { }, raw = "ring" }
@@ -115,7 +180,7 @@ describe("PoE2 browser performance ports", function()
 		run()
 		assert.are.equal(2, #calls)
 		assert.is_true(calls[2].useFullDPS)
-		assert.same({ fullDPSOnly = true }, calls[2].options)
+		assert.same({ fullDPSOnly = true, reusePassives = true, prepareMeleeHits = true }, calls[2].options)
 		assert.are.equal(20, visible.power.singleStat)
 
 		local normal = { id = 103, type = "Normal", modKey = "normal", power = { } }
