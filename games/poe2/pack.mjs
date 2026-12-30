@@ -61,21 +61,30 @@ export function poe2SourcePath(pin) {
   return join(runtimeDir, `source-poe2-${pin.revision.slice(0, 12)}-${backport}`);
 }
 
+function validCommitList(commits, head) {
+  return Array.isArray(commits) && commits.length > 0 &&
+    commits.every(sha => /^[a-f0-9]{40}$/.test(sha)) &&
+    new Set(commits).size === commits.length && commits.at(-1) === head;
+}
+
 export function validatePoe2Pin(pin) {
   const { backports } = pin;
   const pullRequests = backports?.pullRequests ?? [];
-  const stable = pin.branch === "master" && backports === undefined && /^\d+\.\d+\.\d+$/.test(pin.version);
-  if (pin.schemaVersion !== 1 || pin.game !== "poe2" || (!stable && pin.branch !== "beta") ||
+  const master = pin.branch === "master" && /^\d+\.\d+\.\d+$/.test(pin.version);
+  const tagged = master && backports === undefined;
+  const linear = master && backports?.base === pin.revision && backports?.pullRequests === undefined &&
+    backports?.baseRevision === undefined &&
+    validCommitList(backports?.commits, backports?.devRevision);
+  const beta = pin.branch === "beta" && backports?.commits === undefined;
+  if (pin.schemaVersion !== 1 || pin.game !== "poe2" || !(tagged || linear || beta) ||
       pin.repository !== "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git" ||
       ![pin.revision, pin.tree].every(sha => /^[a-f0-9]{40}$/.test(sha)) ||
-      !stable && ![backports?.base, backports?.devRevision, backports?.mergedTree]
+      !tagged && ![backports?.base, backports?.devRevision, backports?.mergedTree]
         .every(sha => /^[a-f0-9]{40}$/.test(sha)) ||
       !Array.isArray(pullRequests) || pullRequests.some(pr => !Number.isSafeInteger(pr.number) || pr.number < 1 ||
         !/^[a-f0-9]{40}$/.test(pr.revision) || !/^[a-f0-9]{40}$/.test(pr.mergedTree) ||
         (pr.baseRevision !== undefined && !/^[a-f0-9]{40}$/.test(pr.baseRevision)) ||
-        (pr.commits !== undefined && (!Array.isArray(pr.commits) || !pr.commits.length ||
-          pr.commits.some(sha => !/^[a-f0-9]{40}$/.test(sha)) ||
-          new Set(pr.commits).size !== pr.commits.length || pr.commits.at(-1) !== pr.revision))) ||
+        (pr.commits !== undefined && !validCommitList(pr.commits, pr.revision))) ||
       new Set(pullRequests.map(pr => pr.number)).size !== pullRequests.length ||
       (pullRequests.length && pullRequests.at(-1).mergedTree !== backports.mergedTree)) {
     throw new Error("Invalid PoB2 release or backport source pin");
@@ -103,7 +112,10 @@ export async function packPoe2() {
   const pin = JSON.parse(pinBytes);
   const pullRequests = validatePoe2Pin(pin);
   const { backports } = pin;
-  const stages = !backports ? [] : pullRequests.length ? pullRequests : [{ revision: backports.devRevision, mergedTree: backports.mergedTree }];
+  // A reviewed linear descendant already has the exact tree we want. Only
+  // divergent beta backports need synthetic merges.
+  const linear = backports?.commits;
+  const stages = !backports || linear ? [] : pullRequests.length ? pullRequests : [{ revision: backports.devRevision, mergedTree: backports.mergedTree }];
   const source = poe2SourcePath(pin);
   await mkdir(source, { recursive: true });
   if (!(await exists(join(source, ".git")))) run("git", ["init", source]);
@@ -116,9 +128,11 @@ export async function packPoe2() {
       if (run("git", ["rev-parse", "FETCH_HEAD^{commit}"], source) !== pin.revision) {
         throw new Error("PoB2 release tag differs from the pinned commit");
       }
+    } else if (linear) {
+      run("git", ["fetch", `--depth=${linear.length + 1}`, "--no-tags", pin.repository, backports.devRevision], source);
     } else run("git", ["fetch", `--depth=${depth}`, "--no-tags", pin.repository, pin.revision, backports.base, backports.devRevision,
       ...pullRequests.flatMap(pr => [...(pr.baseRevision ? [pr.baseRevision] : []), ...(pr.commits ?? [pr.revision])])], source);
-    let commit = pin.revision;
+    let commit = linear ? backports.devRevision : pin.revision;
     for (const [index, stage] of stages.entries()) {
       if (pullRequests.length) validatePoe2BackportHistory(source, stage, backports.devRevision);
       const tree = run("git", ["merge-tree", "--write-tree", "--no-messages",
@@ -131,6 +145,7 @@ export async function packPoe2() {
     run("git", ["checkout", "--detach", commit], source);
   }
   let chain = run("git", ["rev-parse", "HEAD"], source);
+  if (linear) validatePoe2BackportHistory(source, { commits: linear }, pin.revision);
   for (const stage of [...stages].reverse()) {
     const parents = run("git", ["show", "-s", "--format=%P", chain], source).split(" ");
     if (parents.length !== 2 || parents[1] !== stage.revision ||
@@ -142,7 +157,7 @@ export async function packPoe2() {
   }
   if (run("git", ["rev-parse", `${pin.revision}^{tree}`], source) !== pin.tree ||
       run("git", ["rev-parse", "HEAD^{tree}"], source) !== (backports?.mergedTree ?? pin.tree) ||
-      chain !== pin.revision ||
+      chain !== (linear ? backports.devRevision : pin.revision) ||
       run("git", ["rev-parse", "HEAD:manifest.xml"], source) !== run("git", ["rev-parse", `${pin.revision}:manifest.xml`], source) ||
       run("git", ["status", "--porcelain", "--untracked-files=all", "--ignored"], source)) {
     throw new Error(`Local PoB2 source does not match the pinned source. Preserve any edits and move ${source} aside.`);
@@ -175,7 +190,8 @@ export async function packPoe2() {
   const inventoryFile = join(destination, "image-assets.next.json");
   const provenance = await readProvenance(destination);
   if (!(await payloadMatches(destination, inputSha256, provenance)) || !(await imageAssetsMatch(root, provenance?.imageAssets))) {
-    console.log(`Packing PoB2 ${pin.version} ${pin.revision} with ${pullRequests.length} reviewed pull requests`);
+    const additions = linear ? `${linear.length} reviewed dev commits` : `${pullRequests.length} reviewed pull requests`;
+    console.log(`Packing PoB2 ${pin.version} ${pin.revision} with ${additions}`);
     await mkdir(destination, { recursive: true });
     const removeDirectoryOptions = { recursive: true, force: true, maxRetries: 5 };
     await rm(pending, removeDirectoryOptions);

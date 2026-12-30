@@ -51,6 +51,9 @@ test("PoE2 performance overlay checks every pinned source and leaves the checkou
       "ghcr.io/pathofbuildingcommunity/pathofbuilding-tests:latest",
       "busted", "--lua=luajit", "../spec/System/TestPowerReport_spec.lua",
       "../spec/System/TestItemDBControl_spec.lua", "../spec/System/TestImportTab_spec.lua",
+      "../spec/System/TestImportReimport_spec.lua", "../spec/System/TestItemParse_spec.lua",
+      "../spec/System/TestMinionRage_spec.lua", "../spec/System/TestSkillLevelStats_spec.lua",
+      "../spec/System/TestDefence_spec.lua", "../spec/System/TestMiscCalculator_spec.lua",
       "../spec/System/TestTreeTab_spec.lua", "../spec/System/TestPassiveScaling_spec.lua",
       "../spec/System/TestPassiveWording_spec.lua", "/evidence/performance_spec.lua",
     ], { encoding: "utf8" });
@@ -71,15 +74,17 @@ async function packedCore() {
   return { manifest, payload, zip };
 }
 
-test("the packed PoE2 core delegates both node and path calculations to the helper pool", async () => {
+test("the packed PoE2 core preserves every performance patch and both worker paths", async () => {
   const { zip } = await packedCore();
-  const path = "Classes/CalcsTab.lua";
-  const packed = zip.readFile(path);
   const overlay = await applyPoe2Performance(checkout);
-  assert.ok(packed?.equals(overlay.get("src/" + path)), "The release must contain the reviewed calculation patch");
-  const source = packed.toString("utf8");
+  for (const path of expectedPaths) {
+    assert.ok(zip.readFile(path.slice("src/".length))?.equals(overlay.get(path)), path);
+  }
+  const source = zip.readAsText("Classes/CalcsTab.lua");
   assert.match(source, /self:evaluateNodePowerBatch\(items, calcFunc, calcBase\)/);
   assert.match(source, /self:evaluateNodePowerBatch\(items, queue\.calcFunc, queue\.calcBase, true\)/);
+  const setup = "Modules/CalcSetup.lua";
+  assert.ok(zip.readFile(setup)?.equals(await readFile(join(checkout, "src", setup))), setup);
 });
 
 test("PoE2 shared tree images match the original files and retain all virtual names", async () => {

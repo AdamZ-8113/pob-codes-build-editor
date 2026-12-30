@@ -8,14 +8,29 @@ import { poe2SourcePath, validatePoe2BackportHistory, validatePoe2Pin } from "..
 
 const release = JSON.parse(await readFile(new URL("../../games/poe2/source-pin.json", import.meta.url), "utf8"));
 
-test("the stable PoE2 release pins an unmodified tree with no beta backports", () => {
-  assert.equal(release.branch, "master");
-  assert.deepEqual(validatePoe2Pin(release), []);
-  assert.ok(poe2SourcePath(release).endsWith("source-poe2-" + release.revision.slice(0, 12)));
+test("a tagged PoE2 release pins an unmodified tree with no beta backports", () => {
+  const tagged = { ...release, backports: undefined };
+  assert.equal(tagged.branch, "master");
+  assert.deepEqual(validatePoe2Pin(tagged), []);
+  assert.ok(poe2SourcePath(tagged).endsWith("source-poe2-" + tagged.revision.slice(0, 12)));
   for (const mismatch of [
     { branch: "beta" }, { branch: "dev" }, { backports: pin.backports },
     { revision: "HEAD" }, { tree: "bad" }, { version: "0.26.0-beta" },
-  ]) assert.throws(() => validatePoe2Pin({ ...release, ...mismatch }), /Invalid PoB2/);
+  ]) assert.throws(() => validatePoe2Pin({ ...tagged, ...mismatch }), /Invalid PoB2/);
+});
+
+test("the PoE2 release includes exactly the reviewed linear dev history", () => {
+  assert.deepEqual(validatePoe2Pin(release), []);
+  const { commits, devRevision } = release.backports;
+  assert.equal(commits.length, 7);
+  assert.equal(commits.at(-1), devRevision);
+  assert.ok(poe2SourcePath(release).endsWith(release.revision.slice(0, 12) + "-" + devRevision.slice(0, 12)));
+  for (const mismatch of [
+    { base: devRevision }, { devRevision: release.revision }, { mergedTree: "bad" },
+    { baseRevision: commits[0] }, { pullRequests: [] }, { commits: [] },
+    { commits: undefined }, { commits: ["bad", devRevision] }, { commits: [...commits, devRevision] },
+  ]) assert.throws(() => validatePoe2Pin({ ...release, backports: { ...release.backports, ...mismatch } }), /Invalid PoB2/);
+  assert.throws(() => validatePoe2Pin({ ...release, branch: "beta" }), /Invalid PoB2/);
 });
 
 // Synthetic beta pin keeps the independent backport checks runnable on stable releases.
